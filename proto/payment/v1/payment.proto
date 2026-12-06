@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package jeepay.payment.v1;
+
+option go_package = "github.com/ityuan/go-jeepay/gen/payment/v1;paymentv1";
+
+// Contract skeleton only. Field compatibility must be confirmed against the pinned Java API.
+service PaymentService {
+  rpc CreatePayment(CreatePaymentRequest) returns (CreatePaymentResponse);
+  rpc QueryPayment(QueryPaymentRequest) returns (QueryPaymentResponse);
+}
+
+message CreatePaymentRequest {
+  string merchant_no = 1;
+  string app_id = 2;
+  string merchant_order_no = 3;
+  int64 amount_minor = 4;
+  string currency = 5;
+  string payment_method = 6;
+  string notify_url = 7;
+  string request_id = 8;
+}
+
+message CreatePaymentResponse {
+  string pay_order_id = 1;
+  string state = 2;
+  string channel_payload_json = 3;
+}
+
+message QueryPaymentRequest {
+  string pay_order_id = 1;
+  string merchant_no = 2;
+}
+
+message QueryPaymentResponse {
+  string pay_order_id = 1;
+  string state = 2;
+  int64 amount_minor = 3;
+  int64 paid_amount_minor = 4;
+  string currency = 5;
+}

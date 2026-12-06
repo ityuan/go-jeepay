@@ -1,0 +1,97 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: local-root-change-me
+      MYSQL_DATABASE: jeepay
+      MYSQL_USER: jeepay
+      MYSQL_PASSWORD: local-change-me
+      TZ: UTC
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-plocal-root-change-me"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: jeepay
+      RABBITMQ_DEFAULT_PASS: local-change-me
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  admin-app:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        APP_PATH: ./apps/admin-app/cmd/server
+    environment:
+      HTTP_PORT: "9217"
+    ports:
+      - "9217:9217"
+
+  payment-app:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        APP_PATH: ./apps/payment-app/cmd/server
+    environment:
+      HTTP_PORT: "9216"
+    ports:
+      - "9216:9216"
+
+  channel-app:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        APP_PATH: ./apps/channel-app/cmd/server
+    environment:
+      HTTP_PORT: "9219"
+    ports:
+      - "9219:9219"
+
+  async-app:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        APP_PATH: ./apps/async-app/cmd/server
+    environment:
+      HTTP_PORT: "9220"
+    ports:
+      - "9220:9220"
+
+volumes:
+  mysql_data:
+  redis_data:
+  rabbitmq_data:

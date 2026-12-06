@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package jeepay.channel.v1;
+
+option go_package = "github.com/ityuan/go-jeepay/gen/channel/v1;channelv1";
+
+// Channel adapter contract skeleton. Provider-specific fields stay inside channel-app.
+service ChannelService {
+  rpc Pay(ChannelPayRequest) returns (ChannelResult);
+  rpc Query(ChannelQueryRequest) returns (ChannelResult);
+  rpc Refund(ChannelRefundRequest) returns (ChannelResult);
+  rpc QueryRefund(ChannelRefundQueryRequest) returns (ChannelResult);
+}
+
+message ChannelPayRequest {
+  string provider_code = 1;
+  string channel_order_id = 2;
+  int64 amount_minor = 3;
+  string currency = 4;
+  bytes provider_request_json = 5;
+}
+
+message ChannelQueryRequest {
+  string provider_code = 1;
+  string channel_order_id = 2;
+  string provider_transaction_id = 3;
+}
+
+message ChannelRefundRequest {
+  string provider_code = 1;
+  string channel_order_id = 2;
+  string channel_refund_id = 3;
+  int64 refund_amount_minor = 4;
+  string currency = 5;
+  bytes provider_request_json = 6;
+}
+
+message ChannelRefundQueryRequest {
+  string provider_code = 1;
+  string channel_refund_id = 2;
+  string provider_refund_id = 3;
+}
+
+message ChannelResult {
+  string result_code = 1;
+  string result_message = 2;
+  string provider_transaction_id = 3;
+  string provider_refund_id = 4;
+  string provider_status = 5;
+  bytes provider_response_json = 6;
+  bool outcome_unknown = 7;
+}
