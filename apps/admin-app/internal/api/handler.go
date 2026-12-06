@@ -31,25 +31,25 @@ func (h *Handler) Routes() []rest.Route {
 		{Method: http.MethodGet, Path: "/api/current/user", Handler: h.currentUser},
 
 		{Method: http.MethodGet, Path: "/api/sysUsers", Handler: h.listUsers},
-		{Method: http.MethodGet, Path: "/api/sysUsers/{recordId}", Handler: h.getUser},
+		{Method: http.MethodGet, Path: "/api/sysUsers/:recordId", Handler: h.getUser},
 		{Method: http.MethodPost, Path: "/api/sysUsers", Handler: h.createUser},
-		{Method: http.MethodPut, Path: "/api/sysUsers/{recordId}", Handler: h.updateUser},
-		{Method: http.MethodDelete, Path: "/api/sysUsers/{recordId}", Handler: h.deleteUser},
+		{Method: http.MethodPut, Path: "/api/sysUsers/:recordId", Handler: h.updateUser},
+		{Method: http.MethodDelete, Path: "/api/sysUsers/:recordId", Handler: h.deleteUser},
 
 		{Method: http.MethodGet, Path: "/api/sysRoles", Handler: h.listRoles},
-		{Method: http.MethodGet, Path: "/api/sysRoles/{recordId}", Handler: h.getRole},
+		{Method: http.MethodGet, Path: "/api/sysRoles/:recordId", Handler: h.getRole},
 		{Method: http.MethodPost, Path: "/api/sysRoles", Handler: h.createRole},
-		{Method: http.MethodPut, Path: "/api/sysRoles/{recordId}", Handler: h.updateRole},
-		{Method: http.MethodDelete, Path: "/api/sysRoles/{recordId}", Handler: h.deleteRole},
+		{Method: http.MethodPut, Path: "/api/sysRoles/:recordId", Handler: h.updateRole},
+		{Method: http.MethodDelete, Path: "/api/sysRoles/:recordId", Handler: h.deleteRole},
 
 		{Method: http.MethodGet, Path: "/api/sysUserRoleRelas", Handler: h.listUserRoles},
-		{Method: http.MethodPost, Path: "/api/sysUserRoleRelas/relas/{sysUserId}", Handler: h.setUserRoles},
+		{Method: http.MethodPost, Path: "/api/sysUserRoleRelas/relas/:sysUserId", Handler: h.setUserRoles},
 		{Method: http.MethodGet, Path: "/api/sysRoleEntRelas", Handler: h.listRoleEntitlements},
-		{Method: http.MethodPost, Path: "/api/sysRoleEntRelas/relas/{roleId}", Handler: h.setRoleEntitlements},
+		{Method: http.MethodPost, Path: "/api/sysRoleEntRelas/relas/:roleId", Handler: h.setRoleEntitlements},
 
 		{Method: http.MethodGet, Path: "/api/sysEnts/showTree", Handler: h.showEntitlementTree},
 		{Method: http.MethodGet, Path: "/api/sysEnts/bySysType", Handler: h.getEntitlement},
-		{Method: http.MethodPut, Path: "/api/sysEnts/{entId}", Handler: h.updateEntitlement},
+		{Method: http.MethodPut, Path: "/api/sysEnts/:entId", Handler: h.updateEntitlement},
 	}
 }
 

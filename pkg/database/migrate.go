@@ -60,6 +60,13 @@ func RunAdminMigrations(ctx context.Context, db *sql.DB) error {
 	if err := migrateUp(admin); err != nil {
 		return fmt.Errorf("执行 admin-app 数据库迁移：%w", err)
 	}
+	mode := "adopted"
+	if state == legacySchemaEmpty {
+		mode = "fresh_init"
+	}
+	if err := recordLegacySchemaMode(ctx, db, mode); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -82,6 +89,15 @@ func RunLegacyPatchMigrations(ctx context.Context, db *sql.DB, fromVersion strin
 	}
 	if state != legacySchemaPresent {
 		return errors.New("历史 patch 迁移要求数据库已经存在完整的原 Jeepay 表结构")
+	}
+	var schemaMode string
+	if err := db.QueryRowContext(ctx,
+		"SELECT meta_value FROM gojeepay_migration_metadata WHERE meta_key = 'legacy_schema_mode'",
+	).Scan(&schemaMode); err != nil {
+		return fmt.Errorf("读取原版数据库接管标记：%w", err)
+	}
+	if schemaMode != "adopted" {
+		return errors.New("当前数据库由原版 init.sql 全新初始化，无需执行历史 patch.sql；拒绝应用可能重建历史表的升级片段")
 	}
 
 	patches, err := newMigrator(ctx, db, "legacy/patches", legacyPatchMigrationTable)
@@ -107,6 +123,21 @@ func RunLegacyPatchMigrations(ctx context.Context, db *sql.DB, fromVersion strin
 	}
 	if err := migrateUp(patches); err != nil {
 		return fmt.Errorf("执行 Jeepay 历史 patch 升级：%w", err)
+	}
+	return nil
+}
+
+
+func recordLegacySchemaMode(ctx context.Context, db *sql.DB, mode string) error {
+	if mode != "fresh_init" && mode != "adopted" {
+		return fmt.Errorf("无效的原版数据库模式：%s", mode)
+	}
+	_, err := db.ExecContext(ctx,
+		"INSERT IGNORE INTO gojeepay_migration_metadata (meta_key, meta_value) VALUES ('legacy_schema_mode', ?)",
+		mode,
+	)
+	if err != nil {
+		return fmt.Errorf("记录原版数据库初始化模式：%w", err)
 	}
 	return nil
 }
