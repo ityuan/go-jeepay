@@ -130,8 +130,12 @@ func (d *Driver) Subscribe(ctx context.Context, topic, subscription string, hand
 			return err
 		}
 		pending, _, err := d.client.XAutoClaim(ctx, &redis.XAutoClaimArgs{
-			Stream: stream, Group: group, Consumer: d.consumerName,
-			MinIdle: d.claimIdle, Start: "0-0", Count: 10,
+			Stream:   stream,
+			Group:    group,
+			Consumer: d.consumerName,
+			MinIdle:  d.claimIdle,
+			Start:    "0-0",
+			Count:    10,
 		}).Result()
 		if err != nil && err != redis.Nil {
 			return fmt.Errorf("claim pending Redis Stream messages: %w", err)
@@ -143,8 +147,11 @@ func (d *Driver) Subscribe(ctx context.Context, topic, subscription string, hand
 		}
 
 		streams, err := d.client.XReadGroup(ctx, &redis.XReadGroupArgs{
-			Group: group, Consumer: d.consumerName,
-			Streams: []string{stream, ">"}, Count: 10, Block: d.block,
+			Group:    group,
+			Consumer: d.consumerName,
+			Streams:  []string{stream, ">"},
+			Count:    10,
+			Block:    d.block,
 		}).Result()
 		if err == redis.Nil {
 			continue
@@ -187,10 +194,10 @@ func decodeMessage(raw redis.XMessage) (mq.Message, error) {
 		createdAt = parsed
 	}
 	message := mq.Message{
-		ID: stringValue(raw.Values["event_id"]),
+		ID:        stringValue(raw.Values["event_id"]),
 		EventType: stringValue(raw.Values["event_type"]),
-		Payload: []byte(stringValue(raw.Values["payload"])),
-		Headers: headers,
+		Payload:   []byte(stringValue(raw.Values["payload"])),
+		Headers:   headers,
 		CreatedAt: createdAt,
 	}
 	if err := message.Validate(); err != nil {
@@ -204,8 +211,8 @@ func (d *Driver) deadLetter(ctx context.Context, stream string, raw redis.XMessa
 		Stream: stream + ".dead",
 		Values: map[string]interface{}{
 			"source_id": raw.ID,
-			"error": cause.Error(),
-			"payload": stringValue(raw.Values["payload"]),
+			"error":     cause.Error(),
+			"payload":   stringValue(raw.Values["payload"]),
 		},
 	}).Result()
 	return err
