@@ -35,7 +35,7 @@ func (e *BusinessError) Error() string {
 
 // Service 实现运营平台和商户平台共用的用户、角色、菜单管理业务。
 type Service struct {
-	repo      Repository
+	repo       Repository
 	systemType string
 }
 

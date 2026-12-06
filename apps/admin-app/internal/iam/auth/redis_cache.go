@@ -36,7 +36,6 @@ func (c *RedisCache) Expire(ctx context.Context, key string, ttl int64) error {
 	return c.client.Expire(ctx, key, time.Duration(ttl)*time.Second).Err()
 }
 
- 
 // DeleteByPrefix 删除指定用户的全部登录会话。
 func (c *RedisCache) DeleteByPrefix(ctx context.Context, prefix string) error {
 	var cursor uint64

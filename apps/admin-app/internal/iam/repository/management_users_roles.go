@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	mysql "github.com/go-sql-driver/mysql"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/auth"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/management"
-	mysql "github.com/go-sql-driver/mysql"
 )
 
 func (r *MySQLRepository) ListUsers(ctx context.Context, sysType, belongInfoID string, filter management.UserFilter) (management.Page[auth.User], error) {
