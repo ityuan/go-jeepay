@@ -52,13 +52,13 @@ type fakeRepository struct {
 	merchantState    int8
 	roles            []string
 	entitlementIDs   []string
-	menus             []Menu
-	authErr           error
-	userErr           error
-	menuErr           error
-	seenIdentityType  int8
-	seenIdentifier    string
-	seenSystemType    string
+	menus            []Menu
+	authErr          error
+	userErr          error
+	menuErr          error
+	seenIdentityType int8
+	seenIdentifier   string
+	seenSystemType   string
 }
 
 func (r *fakeRepository) FindAuth(_ context.Context, identifier string, identityType int8, sysType string) (AuthRecord, error) {

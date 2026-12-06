@@ -19,8 +19,8 @@ const (
 )
 
 var (
-	ErrNotFound   = errors.New("记录不存在")
-	ErrCacheMiss  = errors.New("缓存记录不存在")
+	ErrNotFound     = errors.New("记录不存在")
+	ErrCacheMiss    = errors.New("缓存记录不存在")
 	ErrUnauthorized = errors.New("身份凭证无效")
 )
 
@@ -41,7 +41,7 @@ type AuthRecord struct {
 
 // User 对应原系统 t_sys_user 表的登录用户字段。
 type User struct {
-	SysUserID    int64  `json:"sysUserId"`
+	SysUserID     int64  `json:"sysUserId"`
 	LoginUsername string `json:"loginUsername"`
 	Realname      string `json:"realname"`
 	Telphone      string `json:"telphone"`
