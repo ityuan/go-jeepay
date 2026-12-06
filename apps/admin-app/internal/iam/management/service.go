@@ -197,7 +197,7 @@ func (s *Service) ListRoles(ctx context.Context, session *auth.Session, filter R
 	if err != nil {
 		return Page[Role]{}, err
 	}
-	return s.repo.ListRoles(ctx, s.systemType, scope, filter)
+	return s.repo.ListManagedRoles(ctx, s.systemType, scope, filter)
 }
 
 func (s *Service) GetRole(ctx context.Context, session *auth.Session, roleID string) (Role, error) {
