@@ -1,56 +1,60 @@
-# V1.0 implementation roadmap
+# V1.0 实施路线图
 
-## Increment 0 — repository bootstrap (current)
-- [x] Four application entrypoints and health endpoints.
-- [x] Monorepo and engineering rules.
-- [x] Integer minor-unit money primitive and tests.
-- [x] MySQL connection helper.
-- [x] RabbitMQ and Redis Streams broker implementations.
-- [x] Outbox store/dispatcher and Inbox transaction helper.
-- [x] Initial Outbox/Inbox/callback migrations.
-- [x] Docker Compose and CI workflow.
-- [x] Jeepay backend/UI source revisions pinned.
-- [x] Initial merchant API route and signature compatibility slice.
-- [x] Payment/refund state transition baseline and amount reservation primitive.
-- [ ] Wire apps to MySQL and the selected broker.
-- [ ] Add dependency health/readiness checks.
+## 增量 0 — 仓库基础工程
+- [x] 四个应用入口及健康检查。
+- [x] Monorepo 与工程规范。
+- [x] 最小货币单位 Money 组件及测试。
+- [x] MySQL 连接池基础封装。
+- [x] RabbitMQ 和 Redis Streams 驱动。
+- [x] Outbox Dispatcher 与 Inbox 事务辅助组件。
+- [x] Outbox、Inbox、渠道回调初始迁移脚本。
+- [x] Docker Compose 与 GitHub Actions CI。
+- [x] 锁定 Jeepay 后端及 UI 源码 Commit。
+- [x] 初始支付 API 路由和签名兼容基础。
+- [x] 支付/退款状态迁移基线及退款额度计算。
 
-## Increment 1 — complete source audit and compatibility
-- [x] Pin backend and UI commits.
-- [x] Inventory initial payment/cashier/auth routes and response envelope.
-- [ ] Complete manager and merchant API inventory.
-- [ ] Inventory the full database schema and migration compatibility.
-- [ ] Inventory every provider adapter and optional commercial plugin.
-- [ ] Build golden request/response fixtures from the Java system.
-- [ ] Implement and test all Jeepay response/auth/signature compatibility rules.
+## 增量 1 — 原项目兼容审计
+- [x] 固定后端和 UI 源码版本。
+- [x] 初始支付、收银台、认证路由及响应结构盘点。
+- [ ] 完成运营和商户后台 API 全量清单。
+- [ ] 完成原始数据库全量结构及迁移兼容审计。
+- [ ] 完成全部渠道适配器及商业插件盘点。
+- [ ] 从 Java 系统生成请求/响应 Golden Fixtures。
+- [ ] 完成全部响应、认证和签名兼容规则测试。
 
-## Increment 2 — admin-app
-- [ ] Login, token lifecycle, IAM and data-scope enforcement.
-- [ ] Merchant, app, service provider and channel configuration.
-- [ ] Report read models and audit logs.
+## 增量 2 — admin-app
+- [x] 运营平台验证码、登录、iToken 会话及当前用户菜单树。
+- [x] 商户平台验证码、登录、iToken 会话及当前用户菜单树。
+- [x] 运营/商户独立 HTTP 端口、Redis DB 和 JWT 密钥。
+- [x] 原始 t_sys_user、t_sys_user_auth、角色、权限和商户表只读接入。
+- [ ] 退出、修改密码及站点信息接口。
+- [ ] 用户、角色、菜单及数据范围权限管理。
+- [ ] 商户、服务商、商户应用管理。
+- [ ] 支付通道、支付方式和系统配置管理。
+- [ ] 报表查询与操作审计。
 
-## Increment 3 — payment-app
-- [x] Initial payment state transition helper.
-- [x] Refund amount reservation calculation.
-- [ ] Payment aggregate, repository and explicit transactional state updates.
-- [ ] Idempotent unified order and query.
-- [ ] Refund reservations persisted with concurrency protection.
-- [ ] Transfer/division/cashier and fee calculation.
-- [ ] Transactional Outbox integration and reconciliation.
+## 增量 3 — payment-app
+- [x] 初始支付状态迁移辅助函数。
+- [x] 退款额度预留计算。
+- [ ] 支付聚合、Repository 和事务状态更新。
+- [ ] 幂等统一下单和订单查询。
+- [ ] 带并发保护的退款额度预留持久化。
+- [ ] 转账、分账、收银台和手续费计算。
+- [ ] 事务 Outbox 集成与交易对账。
 
-## Increment 4 — channel-app
-- [ ] Adapter registry and capability model.
-- [ ] Mock adapter and callback persistence.
-- [ ] Provider adapters migrated one by one from audited source.
-- [ ] Signature, certificate rotation, timeout and unknown-outcome handling.
+## 增量 4 — channel-app
+- [ ] Adapter 注册表及能力模型。
+- [ ] Mock Adapter 与回调持久化。
+- [ ] 按原源码逐个迁移支付渠道。
+- [ ] 签名、证书轮换、超时及未知结果处理。
 
-## Increment 5 — async-app
-- [ ] Merchant notification delivery and retry.
-- [ ] Payment/refund polling, close and compensation jobs.
-- [ ] Inbox consumers, dead-letter replay and operational metrics.
+## 增量 5 — async-app
+- [ ] 商户通知发送及重试。
+- [ ] 支付/退款主动查单、订单关闭和补偿任务。
+- [ ] Inbox 消费者、死信恢复和运维指标。
 
-## Increment 6 — migration and release
-- [ ] Java-Go data migration and ownership routing.
-- [ ] Shadow/golden tests and merchant-by-merchant canary.
-- [ ] Payment/refund reconciliation and rollback rehearsal.
-- [ ] Security and load tests before production traffic.
+## 增量 6 — 迁移与发布
+- [ ] Java-Go 数据迁移及订单归属路由。
+- [ ] Shadow/Golden 测试和按商户灰度。
+- [ ] 支付/退款对账及回滚演练。
+- [ ] 生产流量切换前完成安全和压力测试。

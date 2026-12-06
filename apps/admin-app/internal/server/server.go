@@ -1,0 +1,188 @@
+package server
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"github.com/ityuan/go-jeepay/apps/admin-app/internal/api"
+	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/auth"
+	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/repository"
+	"github.com/ityuan/go-jeepay/pkg/database"
+	"github.com/redis/go-redis/v9"
+	"github.com/zeromicro/go-zero/rest"
+)
+
+type config struct {
+	MySQLDSN          string
+	RedisAddr         string
+	RedisPassword     string
+	ManagerRedisDB    int
+	MerchantRedisDB   int
+	ManagerJWTSecret  string
+	MerchantJWTSecret string
+	ManagerHTTPPort   int
+	MerchantHTTPPort  int
+}
+
+func Run() error {
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	db, err := database.OpenMySQL(ctx, cfg.MySQLDSN, database.MySQLPoolConfig{
+		MaxOpenConns:    30,
+		MaxIdleConns:    10,
+		ConnMaxLifetime: 30 * time.Minute,
+		ConnMaxIdleTime: 5 * time.Minute,
+	})
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	managerRedis := redis.NewClient(&redis.Options{
+		Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DB: cfg.ManagerRedisDB,
+	})
+	defer managerRedis.Close()
+	merchantRedis := redis.NewClient(&redis.Options{
+		Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DB: cfg.MerchantRedisDB,
+	})
+	defer merchantRedis.Close()
+
+	if err := managerRedis.Ping(ctx).Err(); err != nil {
+		return fmt.Errorf("连接运营平台 Redis 失败：%w", err)
+	}
+	if err := merchantRedis.Ping(ctx).Err(); err != nil {
+		return fmt.Errorf("连接商户平台 Redis 失败：%w", err)
+	}
+
+	repo := repository.NewMySQLRepository(db)
+	managerService, err := auth.NewService(repo, auth.NewRedisCache(managerRedis), auth.Config{
+		SystemType: auth.SystemManager, JWTSecret: cfg.ManagerJWTSecret,
+	})
+	if err != nil {
+		return err
+	}
+	merchantService, err := auth.NewService(repo, auth.NewRedisCache(merchantRedis), auth.Config{
+		SystemType: auth.SystemMerchant, JWTSecret: cfg.MerchantJWTSecret,
+	})
+	if err != nil {
+		return err
+	}
+
+	managerServer, err := newHTTPServer("admin-manager", cfg.ManagerHTTPPort, managerService, db, managerRedis)
+	if err != nil {
+		return err
+	}
+	merchantServer, err := newHTTPServer("admin-merchant", cfg.MerchantHTTPPort, merchantService, db, merchantRedis)
+	if err != nil {
+		managerServer.Stop()
+		return err
+	}
+
+	slog.Info("admin-app 已启动",
+		"manager_http_port", cfg.ManagerHTTPPort,
+		"merchant_http_port", cfg.MerchantHTTPPort,
+		"manager_redis_db", cfg.ManagerRedisDB,
+		"merchant_redis_db", cfg.MerchantRedisDB,
+	)
+	go managerServer.Start()
+	go merchantServer.Start()
+
+	signalContext, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	<-signalContext.Done()
+	managerServer.Stop()
+	merchantServer.Stop()
+	return nil
+}
+
+func newHTTPServer(name string, port int, service *auth.Service, db *sql.DB, cache *redis.Client) (*rest.Server, error) {
+	server, err := rest.NewServer(rest.RestConf{
+		Name: name,
+		Host: "0.0.0.0",
+		Port: port,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("创建 %s HTTP 服务失败：%w", name, err)
+	}
+	handler := api.NewHandler(service)
+	server.AddRoutes(handler.Routes())
+	server.AddRoutes([]rest.Route{
+		{Method: http.MethodGet, Path: "/healthz", Handler: func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			_, _ = w.Write([]byte(`{"service":"` + name + `","status":"ok"}`))
+		}},
+		{Method: http.MethodGet, Path: "/readyz", Handler: func(w http.ResponseWriter, r *http.Request) {
+			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+			defer cancel()
+			if err := db.PingContext(ctx); err != nil {
+				http.Error(w, "MySQL not ready", http.StatusServiceUnavailable)
+				return
+			}
+			if err := cache.Ping(ctx).Err(); err != nil {
+				http.Error(w, "Redis not ready", http.StatusServiceUnavailable)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			_, _ = w.Write([]byte(`{"service":"` + name + `","status":"ready"}`))
+		}},
+	})
+	return server, nil
+}
+
+func loadConfig() (config, error) {
+	cfg := config{
+		MySQLDSN:          os.Getenv("MYSQL_DSN"),
+		RedisAddr:         os.Getenv("REDIS_ADDR"),
+		RedisPassword:     os.Getenv("REDIS_PASSWORD"),
+		ManagerRedisDB:    envInt("REDIS_DB_MANAGER", 0),
+		MerchantRedisDB:   envInt("REDIS_DB_MERCHANT", 1),
+		ManagerJWTSecret:  os.Getenv("JWT_SECRET_MANAGER"),
+		MerchantJWTSecret: os.Getenv("JWT_SECRET_MERCHANT"),
+		ManagerHTTPPort:   envInt("HTTP_PORT_MANAGER", envInt("HTTP_PORT", 9217)),
+		MerchantHTTPPort:  envInt("HTTP_PORT_MERCHANT", 9218),
+	}
+	if cfg.MySQLDSN == "" {
+		return config{}, errors.New("必须配置 MYSQL_DSN")
+	}
+	if cfg.RedisAddr == "" {
+		return config{}, errors.New("必须配置 REDIS_ADDR")
+	}
+	if len(cfg.ManagerJWTSecret) < 32 || len(cfg.MerchantJWTSecret) < 32 {
+		return config{}, errors.New("JWT_SECRET_MANAGER 和 JWT_SECRET_MERCHANT 长度必须至少为 32 字节")
+	}
+	if cfg.ManagerJWTSecret == cfg.MerchantJWTSecret {
+		return config{}, errors.New("运营平台和商户平台必须使用不同的 JWT 密钥")
+	}
+	if cfg.ManagerHTTPPort < 1 || cfg.ManagerHTTPPort > 65535 ||
+		cfg.MerchantHTTPPort < 1 || cfg.MerchantHTTPPort > 65535 ||
+		cfg.ManagerHTTPPort == cfg.MerchantHTTPPort {
+		return config{}, errors.New("运营平台和商户平台 HTTP 端口配置无效")
+	}
+	return cfg, nil
+}
+
+func envInt(name string, fallback int) int {
+	value := os.Getenv(name)
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil {
+		return fallback
+	}
+	return parsed
+}

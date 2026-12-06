@@ -4,12 +4,12 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/ityuan/go-jeepay/pkg/bootstrap"
+	"github.com/ityuan/go-jeepay/apps/admin-app/internal/server"
 )
 
 func main() {
-	if err := bootstrap.RunHTTP("admin-app", bootstrap.EnvPort("HTTP_PORT", 9217)); err != nil {
-		slog.Error("admin-app stopped", "error", err)
+	if err := server.Run(); err != nil {
+		slog.Error("admin-app 启动失败", "error", err)
 		os.Exit(1)
 	}
 }

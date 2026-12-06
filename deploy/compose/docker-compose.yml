@@ -54,9 +54,22 @@ services:
       args:
         APP_PATH: ./apps/admin-app/cmd/server
     environment:
-      HTTP_PORT: "9217"
+      HTTP_PORT_MANAGER: "9217"
+      HTTP_PORT_MERCHANT: "9218"
+      MYSQL_DSN: jeepay:local-change-me@tcp(mysql:3306)/jeepay?parseTime=true&charset=utf8mb4
+      REDIS_ADDR: redis:6379
+      REDIS_DB_MANAGER: "0"
+      REDIS_DB_MERCHANT: "1"
+      JWT_SECRET_MANAGER: local-manager-secret-change-before-deploy-32-bytes-minimum
+      JWT_SECRET_MERCHANT: local-merchant-secret-change-before-deploy-32-bytes-minimum
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
       - "9217:9217"
+      - "9218:9218"
 
   payment-app:
     build:
