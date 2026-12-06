@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -13,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	mysql "github.com/go-sql-driver/mysql"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/auth"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/management"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/repository"
 	"github.com/ityuan/go-jeepay/pkg/database"
+	mysql "github.com/go-sql-driver/mysql"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -57,6 +58,9 @@ func TestLegacyMySQLAndVueIAMAPIs(t *testing.T) {
 	}
 	if err := database.RunLegacyPatchMigrations(ctx, db, "3.1.0"); err == nil {
 		t.Fatal("全新 init.sql 数据库必须拒绝执行历史 patch.sql")
+	}
+	if err := cleanupIAMIntegrationFixtures(ctx, db); err != nil {
+		t.Fatalf("清理上次集成测试数据失败：%v", err)
 	}
 
 	redisClient := redis.NewClient(&redis.Options{Addr: redisAddr, DB: 15})
@@ -365,4 +369,33 @@ func serveMuxPattern(path string) string {
 		}
 	}
 	return strings.Join(parts, "/")
+}
+
+func cleanupIAMIntegrationFixtures(ctx context.Context, db *sql.DB) error {
+	userNames := []string{"vue_it_operator", "vue_it_merchant", "vue_it_other_merchant"}
+	for _, statement := range []string{
+		`DELETE FROM t_sys_user_role_rela
+		 WHERE user_id IN (SELECT sys_user_id FROM t_sys_user WHERE login_username IN (?, ?, ?))`,
+		`DELETE FROM t_sys_user_auth
+		 WHERE user_id IN (SELECT sys_user_id FROM t_sys_user WHERE login_username IN (?, ?, ?))`,
+		`DELETE FROM t_sys_user WHERE login_username IN (?, ?, ?)`,
+		`DELETE FROM t_sys_role_ent_rela
+		 WHERE role_id IN (SELECT role_id FROM t_sys_role WHERE role_name IN (?, ?))`,
+		`DELETE FROM t_sys_role WHERE role_name IN (?, ?)`,
+		`DELETE FROM t_mch_info WHERE mch_no IN (?, ?)`,
+	} {
+		var args []interface{}
+		if strings.Contains(statement, "?, ?, ?") {
+			args = []interface{}{userNames[0], userNames[1], userNames[2]}
+		} else if strings.Contains(statement, "?, ?") {
+			args = []interface{}{"Vue 联调角色", "商户联调角色"}
+			if strings.Contains(statement, "mch_no") {
+				args = []interface{}{"MCH_IT_SCOPE_A", "MCH_IT_SCOPE_B"}
+			}
+		}
+		if _, err := db.ExecContext(ctx, statement, args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
