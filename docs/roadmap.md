@@ -9,14 +9,20 @@
 - [x] Outbox store/dispatcher and Inbox transaction helper.
 - [x] Initial Outbox/Inbox/callback migrations.
 - [x] Docker Compose and CI workflow.
-- [ ] Run CI and resolve any compile/runtime issues.
+- [x] Jeepay backend/UI source revisions pinned.
+- [x] Initial merchant API route and signature compatibility slice.
+- [x] Payment/refund state transition baseline and amount reservation primitive.
+- [ ] Wire apps to MySQL and the selected broker.
 - [ ] Add dependency health/readiness checks.
 
-## Increment 1 — source audit and compatibility foundation
-- [ ] Pin backend and UI commits.
-- [ ] Inventory routes, response shapes, error codes, database schema and provider adapters.
-- [ ] Build golden request/response fixtures from the Java implementation.
-- [ ] Implement Jeepay response/auth/signature compatibility based on source evidence.
+## Increment 1 — complete source audit and compatibility
+- [x] Pin backend and UI commits.
+- [x] Inventory initial payment/cashier/auth routes and response envelope.
+- [ ] Complete manager and merchant API inventory.
+- [ ] Inventory the full database schema and migration compatibility.
+- [ ] Inventory every provider adapter and optional commercial plugin.
+- [ ] Build golden request/response fixtures from the Java system.
+- [ ] Implement and test all Jeepay response/auth/signature compatibility rules.
 
 ## Increment 2 — admin-app
 - [ ] Login, token lifecycle, IAM and data-scope enforcement.
@@ -24,9 +30,11 @@
 - [ ] Report read models and audit logs.
 
 ## Increment 3 — payment-app
-- [ ] Payment aggregate and explicit state machine.
+- [x] Initial payment state transition helper.
+- [x] Refund amount reservation calculation.
+- [ ] Payment aggregate, repository and explicit transactional state updates.
 - [ ] Idempotent unified order and query.
-- [ ] Refund reservations and concurrent refund protection.
+- [ ] Refund reservations persisted with concurrency protection.
 - [ ] Transfer/division/cashier and fee calculation.
 - [ ] Transactional Outbox integration and reconciliation.
 

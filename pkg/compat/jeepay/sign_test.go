@@ -1,6 +1,7 @@
 package jeepay
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 )
@@ -58,7 +59,17 @@ func TestOKWithSignSignsDataOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Code != CodeSuccess || response.Msg != "SUCCESS" || response.Sign == "" {
+	if response.Code != CodeSuccess || response.Msg != "SUCCESS" || response.Sign == nil || *response.Sign == "" {
 		t.Fatalf("unexpected response: %#v", response)
+	}
+}
+
+func TestOKKeepsNullSignField(t *testing.T) {
+	encoded, err := json.Marshal(OK(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(encoded) != `{"code":0,"msg":"SUCCESS","data":null,"sign":null}` {
+		t.Fatalf("unexpected response JSON: %s", encoded)
 	}
 }
