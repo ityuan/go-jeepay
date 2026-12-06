@@ -111,7 +111,6 @@ func Run() error {
 
 func newHTTPServer(name string, port int, service *auth.Service, db *sql.DB, cache *redis.Client) (*rest.Server, error) {
 	server, err := rest.NewServer(rest.RestConf{
-		Name: name,
 		Host: "0.0.0.0",
 		Port: port,
 	})
