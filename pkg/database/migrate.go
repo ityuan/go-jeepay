@@ -101,7 +101,7 @@ func RunLegacyPatchMigrations(ctx context.Context, db *sql.DB, fromVersion strin
 		if dirty {
 			return fmt.Errorf("Jeepay 历史升级迁移处于 dirty 状态，当前版本 %d；请先人工核查数据库", version)
 		}
-		if version < int(baseline) {
+		if version < baseline {
 			return fmt.Errorf("历史升级记录版本 %d 早于指定源版本 %s（基线 %d），拒绝覆盖迁移记录", version, fromVersion, baseline)
 		}
 	}
