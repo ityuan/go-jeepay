@@ -39,14 +39,13 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	migrationDB, err := database.OpenMySQL(ctx, cfg.MySQLDSN, database.MySQLPoolConfig{
+	migrationConnectContext, migrationConnectCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	migrationDB, err := database.OpenMySQL(migrationConnectContext, cfg.MySQLDSN, database.MySQLPoolConfig{
 		MaxOpenConns:    1,
 		MaxIdleConns:    1,
 		MultiStatements: true,
 	})
+	migrationConnectCancel()
 	if err != nil {
 		return err
 	}
@@ -58,12 +57,14 @@ func Run() error {
 		return fmt.Errorf("执行 admin-app 数据库迁移失败：%w", migrationErr)
 	}
 
-	db, err := database.OpenMySQL(ctx, cfg.MySQLDSN, database.MySQLPoolConfig{
+	dbContext, dbCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	db, err := database.OpenMySQL(dbContext, cfg.MySQLDSN, database.MySQLPoolConfig{
 		MaxOpenConns:    30,
 		MaxIdleConns:    10,
 		ConnMaxLifetime: 30 * time.Minute,
 		ConnMaxIdleTime: 5 * time.Minute,
 	})
+	dbCancel()
 	if err != nil {
 		return err
 	}
@@ -78,10 +79,12 @@ func Run() error {
 	})
 	defer merchantRedis.Close()
 
-	if err := managerRedis.Ping(ctx).Err(); err != nil {
+	redisContext, redisCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer redisCancel()
+	if err := managerRedis.Ping(redisContext).Err(); err != nil {
 		return fmt.Errorf("连接运营平台 Redis 失败：%w", err)
 	}
-	if err := merchantRedis.Ping(ctx).Err(); err != nil {
+	if err := merchantRedis.Ping(redisContext).Err(); err != nil {
 		return fmt.Errorf("连接商户平台 Redis 失败：%w", err)
 	}
 
