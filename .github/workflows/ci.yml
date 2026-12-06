@@ -18,8 +18,13 @@ jobs:
       - name: Download modules
         run: go mod download
       - name: Check formatting
+        shell: bash
         run: |
-          test -z "$(gofmt -l $(find apps pkg -name '*.go' -type f))"
+          unformatted="$(gofmt -l $(find apps pkg -name '*.go' -type f))"
+          if [ -n "$unformatted" ]; then
+            printf 'Files need gofmt:\n%s\n' "$unformatted"
+            exit 1
+          fi
       - name: Test
         run: go test ./...
       - name: Vet
