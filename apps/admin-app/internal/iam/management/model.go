@@ -116,7 +116,7 @@ type Repository interface {
 	DeleteUser(context.Context, int64, string, string) error
 	IsDefaultMerchantAdmin(context.Context, int64, string) (bool, error)
 
-	ListRoles(context.Context, string, string, RoleFilter) (Page[Role], error)
+	ListManagedRoles(context.Context, string, string, RoleFilter) (Page[Role], error)
 	GetRole(context.Context, string, string, string) (Role, error)
 	CreateRole(context.Context, Role, []string, bool) error
 	UpdateRole(context.Context, string, string, string, RoleWriteRequest, []string, bool) ([]int64, error)

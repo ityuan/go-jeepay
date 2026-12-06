@@ -247,7 +247,7 @@ func (r *MySQLRepository) IsDefaultMerchantAdmin(ctx context.Context, userID int
 	return count > 0, nil
 }
 
-func (r *MySQLRepository) ListRoles(ctx context.Context, sysType, belongInfoID string, filter management.RoleFilter) (management.Page[management.Role], error) {
+func (r *MySQLRepository) ListManagedRoles(ctx context.Context, sysType, belongInfoID string, filter management.RoleFilter) (management.Page[management.Role], error) {
 	conditions := []string{"sys_type = ?", "belong_info_id = ?"}
 	args := []interface{}{sysType, belongInfoID}
 	if strings.TrimSpace(filter.RoleID) != "" {
