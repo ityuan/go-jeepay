@@ -255,13 +255,13 @@ func TestLegacyMySQLAndVueIAMAPIs(t *testing.T) {
 		t.Fatal(err)
 	}
 	merchantEntIDs, _ := json.Marshal([]string{merchantMenuID, "ENT_UR_USER_LIST"})
-	roleID, err := merchantManagement.CreateRole(ctx, merchantAdminSession, management.RoleWriteRequest{
+	merchantRoleID, err := merchantManagement.CreateRole(ctx, merchantAdminSession, management.RoleWriteRequest{
 		RoleName: "商户联调角色", EntIDListStr: string(merchantEntIDs),
 	}, true)
 	if err != nil {
 		t.Fatalf("创建商户角色失败：%v", err)
 	}
-	if err := merchantManagement.SetUserRoles(ctx, merchantAdminSession, merchantUserID, []string{roleID}); err != nil {
+	if err := merchantManagement.SetUserRoles(ctx, merchantAdminSession, merchantUserID, []string{merchantRoleID}); err != nil {
 		t.Fatalf("分配商户角色失败：%v", err)
 	}
 
