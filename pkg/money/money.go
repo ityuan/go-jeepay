@@ -13,9 +13,8 @@ var (
 	ErrInvalidCurrency  = errors.New("currency must be a three-letter ISO code")
 )
 
-// Money stores an amount in the currency's smallest unit.
-// Jeepay's legacy API commonly uses lowercase currency codes (for example cny);
-// New normalizes them to uppercase for internal comparisons.
+// Money 使用币种的最小货币单位保存金额。
+// Jeepay 原版 API 常使用小写币种代码（例如 cny）；New 会将其转为大写后再进行内部比较。
 type Money struct {
 	Minor    int64
 	Currency string

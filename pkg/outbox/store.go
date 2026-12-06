@@ -40,7 +40,7 @@ func NewStore(db *sql.DB) *Store {
 	return &Store{db: db}
 }
 
-// Insert must be called with the same transaction that changes the business aggregate.
+// Insert 必须与业务聚合状态变更使用同一个数据库事务调用。
 func (s *Store) Insert(ctx context.Context, tx *sql.Tx, event Event) error {
 	if tx == nil {
 		return errors.New("outbox transaction is required")

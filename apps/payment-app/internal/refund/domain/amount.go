@@ -7,8 +7,8 @@ var (
 	ErrRefundExceedsAvailable = errors.New("refund amount exceeds available refundable amount")
 )
 
-// AvailableRefundAmount computes the amount that can still be reserved.
-// successful and reserved are both expressed in the currency's minor unit.
+// AvailableRefundAmount 计算当前仍可预留的退款金额。
+// successful 和 reserved 均使用币种的最小货币单位表示。
 func AvailableRefundAmount(payment, successful, reserved int64) (int64, error) {
 	if payment < 0 || successful < 0 || reserved < 0 || successful > payment || reserved > payment-successful {
 		return 0, ErrInvalidAmount

@@ -25,7 +25,7 @@ func OK(data any) APIResponse {
 	return APIResponse{Code: CodeSuccess, Msg: "SUCCESS", Data: data}
 }
 
-// OKWithSign signs the serialized data object, not the outer response envelope.
+// OKWithSign 对序列化后的 data 对象签名，不对外层响应结构签名。
 func OKWithSign(data any, secret string) (APIResponse, error) {
 	response := OK(data)
 	if data == nil {

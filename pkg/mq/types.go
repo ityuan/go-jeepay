@@ -27,7 +27,7 @@ type Handler func(context.Context, Message) error
 
 type Broker interface {
 	Publish(ctx context.Context, topic string, message Message) error
-	// subscription is a stable logical consumer-group name, not a process ID.
+	// subscription 是稳定的逻辑消费者组名称，不是进程 ID。
 	Subscribe(ctx context.Context, topic, subscription string, handler Handler) error
 	Close() error
 }

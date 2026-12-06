@@ -13,8 +13,8 @@ import (
 
 type ApplyFunc func(context.Context, *sql.Tx, mq.Message) error
 
-// Process commits Inbox deduplication and consumer side effects atomically.
-// The caller should ACK the broker message only after Process returns nil.
+// Process 在同一事务中提交 Inbox 去重记录和消费者业务副作用。
+// 只有 Process 返回 nil 后，调用方才能 ACK Broker 消息。
 func Process(ctx context.Context, db *sql.DB, consumer string, message mq.Message, apply ApplyFunc) (bool, error) {
 	if db == nil || consumer == "" || apply == nil {
 		return false, errors.New("database, consumer and apply function are required")

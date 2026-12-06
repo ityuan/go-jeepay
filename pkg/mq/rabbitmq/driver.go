@@ -177,7 +177,7 @@ func (d *Driver) Subscribe(ctx context.Context, topic, subscription string, hand
 				continue
 			}
 			if err := handler(ctx, message); err != nil {
-				// Failed messages are dead-lettered for controlled replay, not hot-loop requeued.
+				// 失败消息进入死信队列以便受控重放，不进行高频循环重新入队。
 				_ = delivery.Nack(false, false)
 				continue
 			}

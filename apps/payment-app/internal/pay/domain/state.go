@@ -2,7 +2,7 @@ package domain
 
 import "fmt"
 
-// PayState numeric values are part of the legacy Jeepay external contract.
+// PayState 数值属于原 Jeepay 对外协议的一部分。
 type PayState uint8
 
 const (
@@ -39,9 +39,9 @@ func (s PayState) Terminal() bool {
 	}
 }
 
-// CanTransition reflects the persisted transitions used by the pinned Jeepay
-// payment flow. Initial synchronous success/failure is persisted as INIT->ING
-// followed by ING->SUCCESS/FAIL in one DB transaction.
+// CanTransition 对应锁定版本 Jeepay 支付流程中实际持久化的状态迁移。
+// 初始状态下同步返回成功/失败时，会在同一数据库事务中先执行 INIT->ING，
+// 再执行 ING->SUCCESS/FAIL。
 func CanTransition(from, to PayState) bool {
 	if !from.Valid() || !to.Valid() {
 		return false

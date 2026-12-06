@@ -19,8 +19,8 @@ var (
 	ErrEmptySecret      = errors.New("merchant app secret is empty")
 )
 
-// Sign implements the legacy Jeepay MD5 signature canonicalization.
-// Fields passed here must match the JSON properties used by the Java DTO.
+// Sign 实现原 Jeepay MD5 签名规范化算法。
+// 传入字段必须与 Java DTO 使用的 JSON 属性名称一致。
 func Sign(fields map[string]any, secret string) (string, error) {
 	if secret == "" {
 		return "", ErrEmptySecret
@@ -58,7 +58,7 @@ func Sign(fields map[string]any, secret string) (string, error) {
 	return strings.ToUpper(hex.EncodeToString(sum[:])), nil
 }
 
-// Verify removes the sign field before applying the legacy signature algorithm.
+// Verify 在执行原版签名算法前先移除 sign 字段。
 func Verify(fields map[string]any, secret, provided string) error {
 	if provided == "" {
 		return ErrInvalidSignature
@@ -81,9 +81,8 @@ func Verify(fields map[string]any, secret, provided string) error {
 	return nil
 }
 
-// VerifyMerchantRequest checks the common required fields inherited by Jeepay
-// merchant OpenAPI requests and verifies the app-secret signature. The legacy
-// controller requires signType to be present but the shared signer always uses MD5.
+// VerifyMerchantRequest 检查 Jeepay 商户 OpenAPI 请求继承的公共必填字段，并验证 App Secret 签名。
+// 原版 Controller 要求 signType 字段存在，但公共签名实现固定使用 MD5。
 func VerifyMerchantRequest(fields map[string]any, secret string) error {
 	for _, name := range []string{"version", "signType", "reqTime", "sign", "mchNo", "appId"} {
 		value, ok := fields[name].(string)

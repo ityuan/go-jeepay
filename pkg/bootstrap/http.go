@@ -15,8 +15,8 @@ type healthResponse struct {
 	Status  string `json:"status"`
 }
 
-// RunHTTP starts the go-zero HTTP server and registers process-level health routes.
-// Readiness is process-only until dependency checks are wired by each application.
+// RunHTTP 启动 go-zero HTTP 服务并注册进程级健康检查路由。
+// 各应用尚未接入依赖检查前，Readiness 仅表示进程已启动。
 func RunHTTP(service string, port int) error {
 	if service == "" {
 		return errors.New("service name is required")

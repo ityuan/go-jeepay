@@ -115,7 +115,7 @@ func (d *Driver) Subscribe(ctx context.Context, topic, subscription string, hand
 				continue
 			}
 			if err := handler(ctx, message); err != nil {
-				// Keep failed messages pending; XAUTOCLAIM makes them recoverable.
+				// 失败消息保留在 Pending 列表中，后续可由 XAUTOCLAIM 重新领取。
 				continue
 			}
 			if err := d.client.XAck(ctx, stream, group, raw.ID).Err(); err != nil {
