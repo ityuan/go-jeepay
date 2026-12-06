@@ -464,8 +464,17 @@ func (h *Handler) showEntitlementTree(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) getEntitlement(w http.ResponseWriter, r *http.Request) {
-	session, ok := h.requirePermission(w, r, "ENT_UR_ROLE_ENT_LIST")
+	session, ok := h.requireSession(w, r)
 	if !ok {
+		return
+	}
+	if session.User.SysType == auth.SystemMerchant {
+		if !hasAnyAuthority(session, "ENT_UR_ROLE_ENT_LIST", "ENT_UR_ROLE_DIST") {
+			writeResponse(w, http.StatusForbidden, jeepay.CustomFail("无权访问或操作该功能！"))
+			return
+		}
+	} else if !hasAuthority(session, "ENT_UR_ROLE_ENT_LIST") {
+		writeResponse(w, http.StatusForbidden, jeepay.CustomFail("无权访问或操作该功能！"))
 		return
 	}
 	result, err := h.management.GetEntitlement(
