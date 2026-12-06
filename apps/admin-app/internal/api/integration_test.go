@@ -44,6 +44,9 @@ func TestLegacyMySQLAndVueIAMAPIs(t *testing.T) {
 	if err := database.RunAdminMigrations(ctx, db); err != nil {
 		t.Fatalf("重复执行迁移不应失败：%v", err)
 	}
+	if err := database.RunLegacyPatchMigrations(ctx, db, "3.1.0"); err == nil {
+		t.Fatal("全新 init.sql 数据库必须拒绝执行历史 patch.sql")
+	}
 
 	redisClient := redis.NewClient(&redis.Options{Addr: redisAddr, DB: 15})
 	defer redisClient.Close()
