@@ -68,6 +68,7 @@ type fakeRepository struct {
 	seenIdentityType int8
 	seenIdentifier   string
 	seenSystemType   string
+	passwordCredential string
 }
 
 func (r *fakeRepository) FindAuth(_ context.Context, identifier string, identityType int8, sysType string) (AuthRecord, error) {
@@ -78,6 +79,17 @@ func (r *fakeRepository) FindAuth(_ context.Context, identifier string, identity
 		return AuthRecord{}, r.authErr
 	}
 	return r.authRecord, nil
+}
+
+func (r *fakeRepository) FindPasswordCredential(context.Context, int64, string) (string, error) {
+	if r.passwordCredential != "" {
+		return r.passwordCredential, nil
+	}
+	return r.authRecord.Credential, nil
+}
+func (r *fakeRepository) UpdatePasswordCredential(_ context.Context, _ int64, _, credential string) error {
+	r.passwordCredential = credential
+	return nil
 }
 func (r *fakeRepository) FindUser(context.Context, int64, string) (User, error) {
 	if r.userErr != nil {
@@ -282,5 +294,54 @@ func TestAuthenticateTokenChecksSystemTypeAndBuildsMenuTree(t *testing.T) {
 	merchantService := newTestService(t, SystemMerchant, repo, cache)
 	if _, err := merchantService.AuthenticateToken(context.Background(), token); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("跨系统令牌错误 = %v，期望 ErrUnauthorized", err)
+	}
+}
+
+func TestChangePasswordUpdatesCredentialAndRevokesSessions(t *testing.T) {
+	oldPassword := "original-test-password"
+	newPassword := "changed-test-password"
+	hash, err := bcrypt.GenerateFromPassword([]byte(oldPassword), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := &fakeRepository{
+		authRecord: AuthRecord{Credential: string(hash)},
+		passwordCredential: string(hash),
+	}
+	cache := newMemoryCache()
+	service := newTestService(t, SystemManager, repo, cache)
+	session := &Session{
+		User: User{SysUserID: 100099, SysType: SystemManager},
+		CacheKey: tokenKeyPrefix + "100099_session",
+	}
+	if err := cache.Set(context.Background(), session.CacheKey, "session", 登录令牌有效期秒数); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.ChangePassword(context.Background(), session, oldPassword, newPassword); err != nil {
+		t.Fatal(err)
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(repo.passwordCredential), []byte(newPassword)); err != nil {
+		t.Fatalf("密码凭证没有更新：%v", err)
+	}
+	if _, exists := cache.values[session.CacheKey]; exists {
+		t.Fatal("修改密码后必须撤销原 iToken 会话")
+	}
+}
+
+func TestChangePasswordRejectsWrongOriginalPassword(t *testing.T) {
+	hash, err := bcrypt.GenerateFromPassword([]byte("original-test-password"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := &fakeRepository{
+		authRecord: AuthRecord{Credential: string(hash)},
+		passwordCredential: string(hash),
+	}
+	service := newTestService(t, SystemManager, repo, newMemoryCache())
+	session := &Session{User: User{SysUserID: 100098, SysType: SystemManager}}
+	err = service.ChangePassword(context.Background(), session, "wrong-test-password", "changed-test-password")
+	var businessError *BusinessError
+	if !errors.As(err, &businessError) || businessError.Message != "原密码验证失败！" {
+		t.Fatalf("错误 = %v，期望原密码验证失败", err)
 	}
 }

@@ -71,6 +71,7 @@ type UserUpdateRequest struct {
 	LoginUsername *string `json:"loginUsername"`
 	Realname      *string `json:"realname"`
 	Telphone      *string `json:"telphone"`
+	AvatarURL     *string `json:"avatarUrl"`
 	Sex           *int8   `json:"sex"`
 	UserNo        *string `json:"userNo"`
 	IsAdmin       *int8   `json:"isAdmin"`
@@ -85,10 +86,18 @@ type UserUpdate struct {
 	LoginUsername *string
 	Realname      *string
 	Telphone      *string
+	AvatarURL     *string
 	Sex           *int8
 	UserNo        *string
 	IsAdmin       *int8
 	State         *int8
+}
+
+// CurrentUserUpdateRequest 对应原版个人资料更新请求。
+type CurrentUserUpdateRequest struct {
+	AvatarURL *string `json:"avatarUrl"`
+	Realname  *string `json:"realname"`
+	Sex       *int8   `json:"sex"`
 }
 
 // RoleWriteRequest 对应原版新增/修改角色的请求字段。

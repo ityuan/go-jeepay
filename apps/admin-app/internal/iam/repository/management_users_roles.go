@@ -132,6 +132,10 @@ func (r *MySQLRepository) UpdateUser(ctx context.Context, userID int64, sysType,
 		sets = append(sets, "telphone = ?")
 		args = append(args, strings.TrimSpace(*update.Telphone))
 	}
+	if update.AvatarURL != nil {
+		sets = append(sets, "avatar_url = ?")
+		args = append(args, *update.AvatarURL)
+	}
 	if update.Sex != nil {
 		sets = append(sets, "sex = ?")
 		args = append(args, *update.Sex)

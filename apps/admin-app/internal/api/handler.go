@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +30,9 @@ func (h *Handler) Routes() []rest.Route {
 		{Method: http.MethodGet, Path: "/api/anon/auth/vercode", Handler: h.vercode},
 		{Method: http.MethodPost, Path: "/api/anon/auth/validate", Handler: h.validate},
 		{Method: http.MethodGet, Path: "/api/current/user", Handler: h.currentUser},
+		{Method: http.MethodPut, Path: "/api/current/user", Handler: h.updateCurrentUser},
+		{Method: http.MethodPut, Path: "/api/current/modifyPwd", Handler: h.modifyCurrentPassword},
+		{Method: http.MethodPost, Path: "/api/current/logout", Handler: h.logout},
 
 		{Method: http.MethodGet, Path: "/api/sysUsers", Handler: h.listUsers},
 		{Method: http.MethodGet, Path: "/api/sysUsers/:recordId", Handler: h.getUser},
@@ -92,6 +96,73 @@ func (h *Handler) currentUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeResponse(w, http.StatusOK, jeepay.OK(user))
+}
+
+
+func (h *Handler) updateCurrentUser(w http.ResponseWriter, r *http.Request) {
+	session, ok := h.requireSession(w, r)
+	if !ok {
+		return
+	}
+	var input management.CurrentUserUpdateRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		h.writeManagementError(w, &management.BusinessError{Message: "请求参数格式错误！"})
+		return
+	}
+	user, err := h.management.UpdateCurrentUser(r.Context(), session, input)
+	if err != nil {
+		h.writeManagementError(w, err)
+		return
+	}
+	session.User = user
+	if err := h.service.RefreshSession(r.Context(), session); err != nil {
+		h.writeManagementError(w, err)
+		return
+	}
+	writeResponse(w, http.StatusOK, jeepay.OK(nil))
+}
+
+func (h *Handler) modifyCurrentPassword(w http.ResponseWriter, r *http.Request) {
+	session, ok := h.requireSession(w, r)
+	if !ok {
+		return
+	}
+	var input struct {
+		OriginalPwd string `json:"originalPwd"`
+		ConfirmPwd  string `json:"confirmPwd"`
+		RecordID    int64  `json:"recordId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		h.writeManagementError(w, &management.BusinessError{Message: "请求参数格式错误！"})
+		return
+	}
+	originalPassword, err := decodeBase64Value(input.OriginalPwd)
+	if err != nil {
+		h.writeManagementError(w, &auth.BusinessError{Message: "原密码格式错误！"})
+		return
+	}
+	newPassword, err := decodeBase64Value(input.ConfirmPwd)
+	if err != nil {
+		h.writeManagementError(w, &auth.BusinessError{Message: "新密码格式错误！"})
+		return
+	}
+	if err := h.service.ChangePassword(r.Context(), session, originalPassword, newPassword); err != nil {
+		h.writeManagementError(w, err)
+		return
+	}
+	writeResponse(w, http.StatusOK, jeepay.OK(nil))
+}
+
+func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
+	session, ok := h.requireSession(w, r)
+	if !ok {
+		return
+	}
+	if err := h.service.Logout(r.Context(), session); err != nil {
+		h.writeManagementError(w, err)
+		return
+	}
+	writeResponse(w, http.StatusOK, jeepay.OK(nil))
 }
 
 func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
@@ -480,6 +551,11 @@ func (h *Handler) revokeUsers(r *http.Request, userIDs []int64) error {
 }
 
 func (h *Handler) writeManagementError(w http.ResponseWriter, err error) {
+	var authBusinessError *auth.BusinessError
+	if errors.As(err, &authBusinessError) {
+		writeResponse(w, http.StatusOK, jeepay.CustomFail(authBusinessError.Message))
+		return
+	}
 	var businessError *management.BusinessError
 	if errors.As(err, &businessError) {
 		writeResponse(w, http.StatusOK, jeepay.CustomFail(businessError.Message))
@@ -566,6 +642,16 @@ func pathLast(r *http.Request) string {
 		return ""
 	}
 	return parts[len(parts)-1]
+}
+
+func decodeBase64Value(value string) (string, error) {
+	for _, encoding := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		decoded, err := encoding.DecodeString(value)
+		if err == nil {
+			return string(decoded), nil
+		}
+	}
+	return "", errors.New("Base64 参数格式错误")
 }
 
 func decodeLoginInput(r *http.Request, input *auth.LoginInput) error {

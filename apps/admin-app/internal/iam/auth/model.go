@@ -100,6 +100,8 @@ type CaptchaData struct {
 // Repository 封装登录、角色和菜单查询，SQL 实现只访问 admin-app 所有的管理数据。
 type Repository interface {
 	FindAuth(ctx context.Context, identifier string, identityType int8, sysType string) (AuthRecord, error)
+	FindPasswordCredential(ctx context.Context, userID int64, sysType string) (string, error)
+	UpdatePasswordCredential(ctx context.Context, userID int64, sysType, credential string) error
 	FindUser(ctx context.Context, userID int64, sysType string) (User, error)
 	HasLeftMenu(ctx context.Context, userID int64, sysType string) (bool, error)
 	FindMerchantState(ctx context.Context, merchantNo string) (int8, error)

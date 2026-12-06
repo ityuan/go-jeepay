@@ -24,7 +24,7 @@ Jeepay 聚合支付平台的 Go 语言重构实现。
 - 使用事务 Outbox、消费者 Inbox 和幂等处理
 - 本地使用 Docker Compose；后续部署目标为 Kubernetes
 
-原版 Jeepay UI 和外部 API 契约是兼容目标。必须锁定上游 Commit，并使用 Golden Request/Response Fixture 验证后，才能声明接口兼容。
+原版 Jeepay UI 和外部 API 契约是兼容目标。后端已按锁定版本迁移运营/商户登录、用户、角色、用户角色关联、角色权限关联、菜单和当前用户接口；GitHub Actions 使用原版 SQL 初始化 MySQL 8.4、Redis 7.4，并对管理 API 执行 HTTP 集成测试。浏览器启动原版 Vue 项目进行完整人工验收仍是后续工作。
 
 ## 仓库目录
 
@@ -50,6 +50,15 @@ docker compose -f deploy/compose/docker-compose.yml up --build
 ```
 
 Compose 会创建空 MySQL 数据库。admin-app 启动时使用内嵌的 golang-migrate 自动执行原版 Jeepay `docs/sql/init.sql` 和 admin-app 增量迁移，不需要手工导入 SQL。原版初始化脚本会创建开发超管账号 `jeepay / jeepay123`，首次登录后必须立即修改密码。已有 Jeepay 数据库会被识别并登记初始化基线，不会重放含 DROP TABLE 的初始化 SQL；历史 `patch.sql` 必须根据实际源版本显式执行，详见 [数据库迁移说明](docs/database/migrations.md)。
+
+## admin-app 当前业务范围
+
+- 运营平台：用户、角色、用户角色、角色菜单授权、菜单树和个人资料管理。
+- 商户平台：按商户归属隔离的用户、角色和菜单授权管理。
+- 密码修改、用户停用、用户删除及权限变化会撤销受影响的 Redis iToken 会话。
+- 新用户默认密码沿用原版 Java 规则 `jeepay666`；全新数据库默认运营超管为 `jeepay / jeepay123`，首次登录必须修改。
+
+接口清单和迁移细节见 [admin-app 认证与 IAM 迁移记录](docs/admin/登录认证迁移.md)。
 
 ## 重要安全边界
 

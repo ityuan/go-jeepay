@@ -241,6 +241,57 @@ func (s *Service) AuthenticateToken(ctx context.Context, signedToken string) (*S
 	return &session, nil
 }
 
+// RefreshSession 将更新后的当前用户信息写回原 Redis 会话。
+func (s *Service) RefreshSession(ctx context.Context, session *Session) error {
+	if session == nil || session.CacheKey == "" || session.User.SysType != s.cfg.SystemType {
+		return ErrUnauthorized
+	}
+	value, err := json.Marshal(session)
+	if err != nil {
+		return fmt.Errorf("序列化登录会话失败：%w", err)
+	}
+	return s.cache.Set(ctx, session.CacheKey, string(value), 登录令牌有效期秒数)
+}
+
+// ChangePassword 按原版当前用户接口校验旧密码并重置全部登录认证凭证。
+func (s *Service) ChangePassword(ctx context.Context, session *Session, originalPassword, newPassword string) error {
+	if session == nil || session.User.SysType != s.cfg.SystemType {
+		return ErrUnauthorized
+	}
+	if originalPassword == "" || newPassword == "" {
+		return &BusinessError{Message: "原密码和新密码不能为空！"}
+	}
+	credential, err := s.repo.FindPasswordCredential(ctx, session.User.SysUserID, s.cfg.SystemType)
+	if errors.Is(err, ErrNotFound) {
+		return &BusinessError{Message: "原密码验证失败！"}
+	}
+	if err != nil {
+		return fmt.Errorf("查询当前用户密码凭证失败：%w", err)
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(credential), []byte(originalPassword)); err != nil {
+		return &BusinessError{Message: "原密码验证失败！"}
+	}
+	if originalPassword == newPassword {
+		return &BusinessError{Message: "新密码与原密码不能相同！"}
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return fmt.Errorf("生成新密码凭证失败：%w", err)
+	}
+	if err := s.repo.UpdatePasswordCredential(ctx, session.User.SysUserID, s.cfg.SystemType, string(hash)); err != nil {
+		return fmt.Errorf("更新当前用户密码凭证失败：%w", err)
+	}
+	return s.RevokeUserSessions(ctx, session.User.SysUserID)
+}
+
+// Logout 删除当前 iToken 会话。
+func (s *Service) Logout(ctx context.Context, session *Session) error {
+	if session == nil || session.CacheKey == "" || session.User.SysType != s.cfg.SystemType {
+		return ErrUnauthorized
+	}
+	return s.cache.Delete(ctx, session.CacheKey)
+}
+
 // RevokeUserSessions 立即撤销指定用户的全部 Redis iToken 会话。
 func (s *Service) RevokeUserSessions(ctx context.Context, userID int64) error {
 	prefix := fmt.Sprintf("%s%d_", tokenKeyPrefix, userID)

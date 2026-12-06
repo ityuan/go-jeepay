@@ -190,6 +190,124 @@ func TestLegacyMySQLAndVueIAMAPIs(t *testing.T) {
 
 	currentUser := callJSON(mux, http.MethodGet, "/api/current/user", token, nil)
 	assertSuccess(t, currentUser)
+	profileUpdate := callJSON(mux, http.MethodPut, "/api/current/user", token, map[string]any{
+		"realname": "Jeepay 集成超管",
+		"avatarUrl": "avatar-test",
+		"sex": 1,
+	})
+	assertSuccess(t, profileUpdate)
+	currentUser = callJSON(mux, http.MethodGet, "/api/current/user", token, nil)
+	assertSuccess(t, currentUser)
+	if !bytes.Contains(currentUser.Body.Bytes(), []byte("Jeepay 集成超管")) {
+		t.Fatalf("个人资料更新后 Redis 会话未刷新：%s", currentUser.Body.String())
+	}
+
+	merchantClient := redis.NewClient(&redis.Options{Addr: redisAddr, DB: 14})
+	defer merchantClient.Close()
+	if err := merchantClient.FlushDB(ctx).Err(); err != nil {
+		t.Fatal(err)
+	}
+	for _, merchant := range []string{"MCH_IT_SCOPE_A", "MCH_IT_SCOPE_B"} {
+		if _, err := db.ExecContext(ctx,
+			"INSERT INTO t_mch_info (mch_no, mch_name, mch_short_name, type, state) VALUES (?, ?, ?, 1, 1)",
+			merchant, merchant, merchant,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+	merchantManagement, err := management.NewService(repo, auth.SystemMerchant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	merchantAdminSession := &auth.Session{User: auth.User{
+		SysUserID: 801, SysType: auth.SystemMerchant, BelongInfoID: "MCH_IT_SCOPE_A", IsAdmin: 1,
+	}}
+	sex := int8(1)
+	merchantUserID, err := merchantManagement.CreateUser(ctx, merchantAdminSession, management.UserCreateRequest{
+		LoginUsername: "vue_it_merchant",
+		Realname:      "商户联调操作员",
+		Telphone:      "13900000092",
+		Sex:           &sex,
+		UserNo:        "IT-MCH-0092",
+		IsAdmin:       1,
+		State:         1,
+	})
+	if err != nil {
+		t.Fatalf("创建商户操作员失败：%v", err)
+	}
+	if _, err := merchantManagement.CreateUser(ctx, &auth.Session{User: auth.User{
+		SysUserID: 802, SysType: auth.SystemMerchant, BelongInfoID: "MCH_IT_SCOPE_B", IsAdmin: 1,
+	}}, management.UserCreateRequest{
+		LoginUsername: "vue_it_other_merchant",
+		Realname:      "其他商户操作员",
+		Telphone:      "13900000093",
+		Sex:           &sex,
+		UserNo:        "IT-MCH-0093",
+		IsAdmin:       1,
+		State:         1,
+	}); err != nil {
+		t.Fatalf("创建隔离范围测试用户失败：%v", err)
+	}
+	var merchantMenuID string
+	if err := db.QueryRowContext(ctx,
+		"SELECT ent_id FROM t_sys_entitlement WHERE sys_type = 'MCH' AND ent_type = 'ML' AND state = 1 ORDER BY ent_sort LIMIT 1",
+	).Scan(&merchantMenuID); err != nil {
+		t.Fatal(err)
+	}
+	merchantEntIDs, _ := json.Marshal([]string{merchantMenuID, "ENT_UR_USER_LIST"})
+	roleID, err := merchantManagement.CreateRole(ctx, merchantAdminSession, management.RoleWriteRequest{
+		RoleName: "商户联调角色", EntIDListStr: string(merchantEntIDs),
+	}, true)
+	if err != nil {
+		t.Fatalf("创建商户角色失败：%v", err)
+	}
+	if err := merchantManagement.SetUserRoles(ctx, merchantAdminSession, merchantUserID, []string{roleID}); err != nil {
+		t.Fatalf("分配商户角色失败：%v", err)
+	}
+
+	merchantAuth, err := auth.NewService(repo, auth.NewRedisCache(merchantClient), auth.Config{
+		SystemType: auth.SystemMerchant,
+		JWTSecret:  "integration-test-merchant-secret-32-bytes-minimum",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	merchantHandler := NewHandler(merchantAuth, merchantManagement)
+	merchantMux := http.NewServeMux()
+	for _, route := range merchantHandler.Routes() {
+		merchantMux.HandleFunc(route.Method+" "+serveMuxPattern(route.Path), route.Handler)
+	}
+	merchantCache := auth.NewRedisCache(merchantClient)
+	if err := merchantCache.Set(ctx, "img_code_merchant-integration", "MNOP", 60); err != nil {
+		t.Fatal(err)
+	}
+	merchantLoginBody := map[string]string{
+		"ia": base64.StdEncoding.EncodeToString([]byte("vue_it_merchant")),
+		"ip": base64.StdEncoding.EncodeToString([]byte("jeepay666")),
+		"vc": base64.StdEncoding.EncodeToString([]byte("MNOP")),
+		"vt": base64.StdEncoding.EncodeToString([]byte("merchant-integration")),
+	}
+	merchantLogin := callJSON(merchantMux, http.MethodPost, "/api/anon/auth/validate", "", merchantLoginBody)
+	assertSuccess(t, merchantLogin)
+	var merchantLoginResponse struct {
+		Data struct {
+			IToken string `json:"iToken"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(merchantLogin.Body.Bytes(), &merchantLoginResponse); err != nil {
+		t.Fatal(err)
+	}
+	merchantToken := merchantLoginResponse.Data.IToken
+	if merchantToken == "" {
+		t.Fatal("商户平台登录没有返回 iToken")
+	}
+	merchantUsers := callJSON(merchantMux, http.MethodGet, "/api/sysUsers?pageNumber=1&pageSize=10", merchantToken, nil)
+	assertSuccess(t, merchantUsers)
+	if !bytes.Contains(merchantUsers.Body.Bytes(), []byte("vue_it_merchant")) ||
+		bytes.Contains(merchantUsers.Body.Bytes(), []byte("vue_it_other_merchant")) {
+		t.Fatalf("商户用户列表没有正确隔离 belongInfoId：%s", merchantUsers.Body.String())
+	}
+
 }
 
 func callJSON(mux *http.ServeMux, method, path, token string, body any) *httptest.ResponseRecorder {

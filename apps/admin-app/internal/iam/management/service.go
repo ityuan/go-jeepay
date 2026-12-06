@@ -132,6 +132,29 @@ func (s *Service) CreateUser(ctx context.Context, session *auth.Session, input U
 	return s.repo.CreateUser(ctx, user, string(passwordHash), salt)
 }
 
+
+func (s *Service) UpdateCurrentUser(ctx context.Context, session *auth.Session, input CurrentUserUpdateRequest) (auth.User, error) {
+	scope, err := s.scope(session)
+	if err != nil {
+		return auth.User{}, err
+	}
+	update := UserUpdate{
+		AvatarURL: input.AvatarURL,
+		Realname:  input.Realname,
+		Sex:       input.Sex,
+	}
+	if update.AvatarURL != nil && strings.TrimSpace(*update.AvatarURL) == "" {
+		update.AvatarURL = nil
+	}
+	if update.Realname != nil && strings.TrimSpace(*update.Realname) == "" {
+		update.Realname = nil
+	}
+	if err := s.repo.UpdateUser(ctx, session.User.SysUserID, s.systemType, scope, update, ""); err != nil {
+		return auth.User{}, err
+	}
+	return s.repo.GetUser(ctx, session.User.SysUserID, s.systemType, scope)
+}
+
 func (s *Service) UpdateUser(ctx context.Context, session *auth.Session, userID int64, input UserUpdateRequest) error {
 	scope, err := s.scope(session)
 	if err != nil {
@@ -148,6 +171,7 @@ func (s *Service) UpdateUser(ctx context.Context, session *auth.Session, userID 
 		LoginUsername: input.LoginUsername,
 		Realname:      input.Realname,
 		Telphone:      input.Telphone,
+		AvatarURL:     input.AvatarURL,
 		Sex:           input.Sex,
 		UserNo:        input.UserNo,
 		IsAdmin:       input.IsAdmin,
