@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS t_event_outbox (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    event_id VARCHAR(64) NOT NULL,
+    topic VARCHAR(160) NOT NULL,
+    event_type VARCHAR(160) NOT NULL,
+    aggregate_type VARCHAR(80) NOT NULL,
+    aggregate_id VARCHAR(128) NOT NULL,
+    aggregate_version BIGINT NOT NULL DEFAULT 0,
+    payload JSON NOT NULL,
+    status TINYINT NOT NULL DEFAULT 0 COMMENT '0 pending, 1 processing, 2 published, 3 retry, 4 dead',
+    attempts INT NOT NULL DEFAULT 0,
+    next_retry_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    lease_owner VARCHAR(128) NULL,
+    lease_until DATETIME(3) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    published_at DATETIME(3) NULL,
+    last_error VARCHAR(1024) NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_event_id (event_id),
+    KEY idx_outbox_dispatch (status, next_retry_at, lease_until, id),
+    KEY idx_outbox_aggregate (aggregate_type, aggregate_id, aggregate_version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
