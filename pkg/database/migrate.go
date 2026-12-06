@@ -127,7 +127,6 @@ func RunLegacyPatchMigrations(ctx context.Context, db *sql.DB, fromVersion strin
 	return nil
 }
 
-
 func recordLegacySchemaMode(ctx context.Context, db *sql.DB, mode string) error {
 	if mode != "fresh_init" && mode != "adopted" {
 		return fmt.Errorf("无效的原版数据库模式：%s", mode)
