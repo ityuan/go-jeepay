@@ -55,19 +55,19 @@ func (c *memoryCache) DeleteByPrefix(_ context.Context, prefix string) error {
 }
 
 type fakeRepository struct {
-	authRecord       AuthRecord
-	user             User
-	hasMenu          bool
-	merchantState    int8
-	roles            []string
-	entitlementIDs   []string
-	menus            []Menu
-	authErr          error
-	userErr          error
-	menuErr          error
-	seenIdentityType int8
-	seenIdentifier   string
-	seenSystemType   string
+	authRecord         AuthRecord
+	user               User
+	hasMenu            bool
+	merchantState      int8
+	roles              []string
+	entitlementIDs     []string
+	menus              []Menu
+	authErr            error
+	userErr            error
+	menuErr            error
+	seenIdentityType   int8
+	seenIdentifier     string
+	seenSystemType     string
 	passwordCredential string
 }
 
@@ -305,13 +305,13 @@ func TestChangePasswordUpdatesCredentialAndRevokesSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := &fakeRepository{
-		authRecord: AuthRecord{Credential: string(hash)},
+		authRecord:         AuthRecord{Credential: string(hash)},
 		passwordCredential: string(hash),
 	}
 	cache := newMemoryCache()
 	service := newTestService(t, SystemManager, repo, cache)
 	session := &Session{
-		User: User{SysUserID: 100099, SysType: SystemManager},
+		User:     User{SysUserID: 100099, SysType: SystemManager},
 		CacheKey: tokenKeyPrefix + "100099_session",
 	}
 	if err := cache.Set(context.Background(), session.CacheKey, "session", 登录令牌有效期秒数); err != nil {
@@ -334,7 +334,7 @@ func TestChangePasswordRejectsWrongOriginalPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := &fakeRepository{
-		authRecord: AuthRecord{Credential: string(hash)},
+		authRecord:         AuthRecord{Credential: string(hash)},
 		passwordCredential: string(hash),
 	}
 	service := newTestService(t, SystemManager, repo, newMemoryCache())

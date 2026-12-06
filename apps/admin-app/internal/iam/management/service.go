@@ -132,7 +132,6 @@ func (s *Service) CreateUser(ctx context.Context, session *auth.Session, input U
 	return s.repo.CreateUser(ctx, user, string(passwordHash), salt)
 }
 
-
 func (s *Service) UpdateCurrentUser(ctx context.Context, session *auth.Session, input CurrentUserUpdateRequest) (auth.User, error) {
 	scope, err := s.scope(session)
 	if err != nil {

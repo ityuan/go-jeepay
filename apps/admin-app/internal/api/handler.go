@@ -98,7 +98,6 @@ func (h *Handler) currentUser(w http.ResponseWriter, r *http.Request) {
 	writeResponse(w, http.StatusOK, jeepay.OK(user))
 }
 
-
 func (h *Handler) updateCurrentUser(w http.ResponseWriter, r *http.Request) {
 	session, ok := h.requireSession(w, r)
 	if !ok {

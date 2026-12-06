@@ -191,9 +191,9 @@ func TestLegacyMySQLAndVueIAMAPIs(t *testing.T) {
 	currentUser := callJSON(mux, http.MethodGet, "/api/current/user", token, nil)
 	assertSuccess(t, currentUser)
 	profileUpdate := callJSON(mux, http.MethodPut, "/api/current/user", token, map[string]any{
-		"realname": "Jeepay 集成超管",
+		"realname":  "Jeepay 集成超管",
 		"avatarUrl": "avatar-test",
-		"sex": 1,
+		"sex":       1,
 	})
 	assertSuccess(t, profileUpdate)
 	currentUser = callJSON(mux, http.MethodGet, "/api/current/user", token, nil)
