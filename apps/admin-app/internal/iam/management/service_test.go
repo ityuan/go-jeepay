@@ -19,6 +19,7 @@ type fakeRepository struct {
 	assignedUserID  int64
 	assignedRoles   []string
 	menus           []auth.Menu
+	listedSysType   string
 }
 
 func (f *fakeRepository) CreateUser(_ context.Context, user auth.User, passwordHash, salt string) (int64, error) {
@@ -40,7 +41,8 @@ func (f *fakeRepository) SetUserRoles(_ context.Context, userID int64, _, _ stri
 	return nil
 }
 
-func (f *fakeRepository) ListEntitlements(context.Context, string) ([]auth.Menu, error) {
+func (f *fakeRepository) ListEntitlements(_ context.Context, sysType string) ([]auth.Menu, error) {
+	f.listedSysType = sysType
 	return f.menus, nil
 }
 
@@ -179,7 +181,10 @@ func TestMerchantCannotQueryManagerMenuTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.ShowEntitlementTree(context.Background(), newSession(auth.SystemMerchant, "MCH1001", 1), auth.SystemManager); err == nil {
-		t.Fatal("商户后台不能读取运营平台菜单树")
+	if _, err := service.ShowEntitlementTree(context.Background(), newSession(auth.SystemMerchant, "MCH1001", 1), auth.SystemManager); err != nil {
+		t.Fatal(err)
+	}
+	if repo.listedSysType != auth.SystemMerchant {
+		t.Fatalf("商户后台应强制查询 MCH 菜单，实际查询 %s", repo.listedSysType)
 	}
 }
