@@ -58,8 +58,8 @@ services:
       HTTP_PORT_MERCHANT: "9218"
       MYSQL_DSN: jeepay:local-change-me@tcp(mysql:3306)/jeepay?parseTime=true&charset=utf8mb4
       REDIS_ADDR: redis:6379
-      REDIS_DB_MANAGER: "0"
-      REDIS_DB_MERCHANT: "1"
+      REDIS_DB_MANAGER: "1"
+      REDIS_DB_MERCHANT: "2"
       JWT_SECRET_MANAGER: local-manager-secret-change-before-deploy-32-bytes-minimum
       JWT_SECRET_MERCHANT: local-merchant-secret-change-before-deploy-32-bytes-minimum
     depends_on:

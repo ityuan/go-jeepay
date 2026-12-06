@@ -114,22 +114,22 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("查询用户信息失败：%w", err)
 	}
-	if user.State != 1 {
-		return "", &BusinessError{Message: "用户状态不可登录，请联系管理员！"}
-	}
-
-	// 原商户平台在 BCrypt 校验前检查用户所属商户是否存在且启用。
+	// 原商户平台先检查所属商户是否存在，再检查用户状态和商户状态。
+	var merchantState int8
 	if s.cfg.SystemType == SystemMerchant {
-		merchantState, err := s.repo.FindMerchantState(ctx, user.BelongInfoID)
+		merchantState, err = s.repo.FindMerchantState(ctx, user.BelongInfoID)
 		if errors.Is(err, ErrNotFound) {
 			return "", &BusinessError{Message: "所属商户为空，请联系管理员！"}
 		}
 		if err != nil {
 			return "", fmt.Errorf("查询商户状态失败：%w", err)
 		}
-		if merchantState != 1 {
-			return "", &BusinessError{Message: "商户状态停用，请联系管理员！"}
-		}
+	}
+	if user.State != 1 {
+		return "", &BusinessError{Message: "用户状态不可登录，请联系管理员！"}
+	}
+	if s.cfg.SystemType == SystemMerchant && merchantState != 1 {
+		return "", &BusinessError{Message: "商户状态停用，请联系管理员！"}
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(authRecord.Credential), []byte(password)); err != nil {
