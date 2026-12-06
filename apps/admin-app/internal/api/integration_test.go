@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
+	mysql "github.com/go-sql-driver/mysql"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/auth"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/management"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/repository"
 	"github.com/ityuan/go-jeepay/pkg/database"
-	mysql "github.com/go-sql-driver/mysql"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 )
