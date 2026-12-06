@@ -241,6 +241,12 @@ func (s *Service) AuthenticateToken(ctx context.Context, signedToken string) (*S
 	return &session, nil
 }
 
+// RevokeUserSessions 立即撤销指定用户的全部 Redis iToken 会话。
+func (s *Service) RevokeUserSessions(ctx context.Context, userID int64) error {
+	prefix := fmt.Sprintf("%s%d_", tokenKeyPrefix, userID)
+	return s.cache.DeleteByPrefix(ctx, prefix)
+}
+
 // CurrentUser 返回原版 /api/current/user 使用的用户字段及菜单树。
 func (s *Service) CurrentUser(ctx context.Context, session *Session) (map[string]interface{}, error) {
 	if session == nil || session.User.SysType != s.cfg.SystemType {

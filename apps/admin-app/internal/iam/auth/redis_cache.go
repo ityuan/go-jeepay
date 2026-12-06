@@ -35,3 +35,24 @@ func (c *RedisCache) Delete(ctx context.Context, key string) error {
 func (c *RedisCache) Expire(ctx context.Context, key string, ttl int64) error {
 	return c.client.Expire(ctx, key, time.Duration(ttl)*time.Second).Err()
 }
+
+ 
+// DeleteByPrefix 删除指定用户的全部登录会话。
+func (c *RedisCache) DeleteByPrefix(ctx context.Context, prefix string) error {
+	var cursor uint64
+	for {
+		keys, next, err := c.client.Scan(ctx, cursor, prefix+"*", 100).Result()
+		if err != nil {
+			return err
+		}
+		if len(keys) > 0 {
+			if err := c.client.Del(ctx, keys...).Err(); err != nil {
+				return err
+			}
+		}
+		cursor = next
+		if cursor == 0 {
+			return nil
+		}
+	}
+}

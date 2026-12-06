@@ -114,4 +114,5 @@ type Cache interface {
 	Set(ctx context.Context, key, value string, ttl int64) error
 	Delete(ctx context.Context, key string) error
 	Expire(ctx context.Context, key string, ttl int64) error
+	DeleteByPrefix(ctx context.Context, prefix string) error
 }

@@ -45,6 +45,15 @@ func (c *memoryCache) Expire(_ context.Context, key string, _ int64) error {
 	return nil
 }
 
+func (c *memoryCache) DeleteByPrefix(_ context.Context, prefix string) error {
+	for key := range c.values {
+		if strings.HasPrefix(key, prefix) {
+			delete(c.values, key)
+		}
+	}
+	return nil
+}
+
 type fakeRepository struct {
 	authRecord       AuthRecord
 	user             User

@@ -15,6 +15,7 @@ import (
 
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/api"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/auth"
+	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/management"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/repository"
 	"github.com/ityuan/go-jeepay/pkg/database"
 	"github.com/redis/go-redis/v9"
@@ -97,12 +98,20 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-
-	managerServer, err := newHTTPServer("admin-manager", cfg.ManagerHTTPPort, managerService, db, managerRedis)
+	managerManagement, err := management.NewService(repo, auth.SystemManager)
 	if err != nil {
 		return err
 	}
-	merchantServer, err := newHTTPServer("admin-merchant", cfg.MerchantHTTPPort, merchantService, db, merchantRedis)
+	merchantManagement, err := management.NewService(repo, auth.SystemMerchant)
+	if err != nil {
+		return err
+	}
+
+	managerServer, err := newHTTPServer("admin-manager", cfg.ManagerHTTPPort, managerService, managerManagement, db, managerRedis)
+	if err != nil {
+		return err
+	}
+	merchantServer, err := newHTTPServer("admin-merchant", cfg.MerchantHTTPPort, merchantService, merchantManagement, db, merchantRedis)
 	if err != nil {
 		managerServer.Stop()
 		return err
@@ -125,7 +134,7 @@ func Run() error {
 	return nil
 }
 
-func newHTTPServer(name string, port int, service *auth.Service, db *sql.DB, cache *redis.Client) (*rest.Server, error) {
+func newHTTPServer(name string, port int, service *auth.Service, managementService *management.Service, db *sql.DB, cache *redis.Client) (*rest.Server, error) {
 	server, err := rest.NewServer(rest.RestConf{
 		Host: "0.0.0.0",
 		Port: port,
@@ -133,7 +142,7 @@ func newHTTPServer(name string, port int, service *auth.Service, db *sql.DB, cac
 	if err != nil {
 		return nil, fmt.Errorf("创建 %s HTTP 服务失败：%w", name, err)
 	}
-	handler := api.NewHandler(service)
+	handler := api.NewHandler(service, managementService)
 	server.AddRoutes(handler.Routes())
 	server.AddRoutes([]rest.Route{
 		{Method: http.MethodGet, Path: "/healthz", Handler: func(w http.ResponseWriter, _ *http.Request) {
