@@ -1,7 +1,7 @@
-# Database migrations
+# 数据库迁移说明
 
-Migrations are grouped by the application that owns the data. Apply only the migration set for the service database/schema being deployed.
+迁移脚本按数据归属应用分组。部署时只应用对应服务数据库/Schema 的迁移集合。
 
-The initial files add Outbox, Inbox and callback-persistence foundations. They do not recreate the legacy Jeepay schema. Legacy schema compatibility and migration ordering must be determined from the pinned Jeepay SQL baseline before production migration.
+当前初始迁移用于增加 Outbox、Inbox 和渠道回调持久化基础表，不会重建原 Jeepay 历史业务表。历史结构兼容和迁移顺序必须以锁定版本的 Jeepay SQL 基线为依据。
 
-Never apply a down migration to production financial data without an approved backup and rollback plan.
+未经批准的备份和回滚方案，不得对生产资金数据执行 down migration。

@@ -1,39 +1,44 @@
-# Go-Jeepay engineering rules
+# Go-Jeepay 工程开发规范
 
-This repository implements the Go-Jeepay V1.0 architecture.
+本仓库按 Go-Jeepay V1.0 系统方案实现。
 
-## Architecture
-- Keep exactly four deployable applications: admin-app, payment-app, channel-app and async-app.
-- Keep business modules isolated by domain inside each app; do not create a new deployment unit without an ADR.
-- Use go-zero for HTTP services and versioned Protobuf files for internal contracts.
-- Each business datum has one authoritative writing application. Never write another application's tables directly.
-- Keep shared packages infrastructure-focused; do not put application business rules in pkg.
+## 架构规范
 
-## Compatibility
-- Treat the selected Jeepay Java source revision and original UI as the compatibility baseline.
-- Do not invent API paths, response codes, field types, status values or signing rules.
-- Do not change the original UI to accommodate the Go implementation.
-- Record compatibility behavior as golden fixtures and tests before declaring an endpoint compatible.
+- 仅保留四个可独立部署的应用：admin-app、payment-app、channel-app、async-app。
+- 各应用内部按业务领域拆分模块；未经架构决策记录（ADR）批准，不新增部署单元。
+- HTTP 服务使用 go-zero；内部服务契约使用带版本号的 Protobuf。
+- 每项业务数据只能有一个权威写入应用，禁止直接修改其他应用拥有的数据表。
+- pkg 仅放置基础设施能力和通用领域原语，不放置应用业务规则。
 
-## Payment safety
-- Never use float32 or float64 for money.
-- Use explicit payment/refund state transitions and database concurrency control.
-- Treat upstream timeouts as unknown outcomes, not as failures.
-- Never retry a payment/refund submission blindly; query the upstream result first.
-- Every externally retried operation must have a stable idempotency key.
-- Keep business updates and Outbox insertion in the same MySQL transaction.
-- Keep Inbox deduplication and consumer side effects in the same transaction.
-- Design for at-least-once delivery plus idempotent effects, not exactly-once delivery.
-- Do not route production traffic until channel verification, reconciliation, recovery and rollback tests pass.
+## 兼容规范
 
-## Messaging and security
-- Business code depends on pkg/mq interfaces, never directly on RabbitMQ or Redis clients.
-- RabbitMQ is the default driver; Redis Streams is an alternative selected at startup.
-- A subscription name represents an independent logical consumer group.
-- Preserve failed messages for retry or dead-letter handling; monitor pending and dead-letter counts.
-- Never log merchant secrets, private keys, authorization headers or sensitive callback payloads.
-- Store credentials encrypted and support key rotation.
-- All SQL values must be parameterized.
-- Every schema change must have an ordered migration and rollback where safe.
-- Run gofmt, go test ./... and go vet ./... before proposing a change.
-- Record material architecture changes in docs/architecture/decisions.
+- 将锁定版本的 Jeepay Java 源码和原版 UI 作为兼容基准。
+- 不得臆造 API 路径、响应码、字段类型、状态值或签名规则。
+- 不得为了适配 Go 实现而修改原版 UI。
+- 接口只有通过原版请求/响应 Golden Fixture 和原版 UI 端到端测试后，才能标记为兼容。
+
+## 支付安全
+
+- 金额计算禁止使用 float32 或 float64。
+- 支付、退款必须使用明确的状态迁移和数据库并发控制。
+- 上游超时代表结果未知，不得直接认定失败。
+- 不得盲目重试支付或退款提交；必须先查询上游结果。
+- 所有可能被外部重试的操作都必须具有稳定的幂等键。
+- 业务数据更新和 Outbox 插入必须处于同一个 MySQL 事务。
+- Inbox 去重记录和消费者副作用必须处于同一个事务。
+- 按“至少一次投递 + 幂等副作用”设计，不宣称“恰好一次投递”。
+- 渠道验证、对账、故障恢复和回滚测试完成前，不得切换生产流量。
+
+## 消息与安全
+
+- 业务代码只依赖 pkg/mq 接口，不得直接依赖 RabbitMQ 或 Redis 客户端。
+- RabbitMQ 为默认驱动；Redis Streams 为启动时可选的替代驱动。
+- 一个订阅名称代表一个独立的逻辑消费者组。
+- 失败消息必须保留以供重试或进入死信队列；必须监控待处理和死信数量。
+- 禁止记录商户密钥、私钥、Authorization 请求头或敏感回调报文。
+- 凭证必须加密存储，并支持密钥轮换。
+- 所有 SQL 参数必须使用占位符绑定。
+- 每次数据库结构变更都必须提供有序迁移脚本；仅在安全时提供回滚脚本。
+- 提交变更前运行 gofmt、go test ./... 和 go vet ./...。
+- 重要架构变更必须记录在 docs/architecture/decisions 中。
+- 本系统新增注释、Markdown 文档和说明文件统一使用中文。

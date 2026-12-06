@@ -1,20 +1,20 @@
-# Payment and refund state machine
+# 支付与退款状态机
 
-This initial state contract is based on the pinned Jeepay backend source revision. Numeric values are wire/database compatibility values; do not renumber them.
+本状态契约依据锁定版本的 Jeepay 后端源码。数值属于数据库及对外协议兼容字段，禁止重新编号。
 
-## Payment order
+## 支付订单
 
-| Value | State | Meaning |
+| 数值 | 状态 | 含义 |
 |---:|---|---|
-| 0 | INIT | Order persisted before channel interaction |
-| 1 | ING | Channel processing, unknown or pending |
-| 2 | SUCCESS | Payment confirmed successful |
-| 3 | FAIL | Payment confirmed failed |
-| 4 | CANCEL | Legacy enum value; no transition found in the audited core service path |
-| 5 | REFUND | Legacy enum value; preserve it for compatibility |
-| 6 | CLOSED | Order expired or closed |
+| 0 | INIT | 渠道调用前已创建订单 |
+| 1 | ING | 渠道处理中、结果未知或等待确认 |
+| 2 | SUCCESS | 已确认支付成功 |
+| 3 | FAIL | 已确认支付失败 |
+| 4 | CANCEL | 原版枚举值；审计的核心服务路径中未发现对应迁移 |
+| 5 | REFUND | 原版枚举值；为兼容性必须保留 |
+| 6 | CLOSED | 订单过期或关闭 |
 
-Persisted transitions observed in PayOrderService:
+PayOrderService 中观察到的持久化迁移：
 
 - INIT -> ING
 - INIT -> CLOSED
@@ -22,36 +22,36 @@ Persisted transitions observed in PayOrderService:
 - ING -> FAIL
 - ING -> CLOSED
 
-For a synchronous channel result received while the order is INIT, the Java process service updates INIT -> ING and then ING -> SUCCESS/FAIL in the same database transaction. This is why the Go transition helper returns a two-step path for immediate success/failure.
+如果订单当前为 INIT，而渠道同步返回成功/失败，Java 处理服务会在同一数据库事务中先执行 INIT -> ING，再执行 ING -> SUCCESS/FAIL。因此 Go 的状态迁移辅助函数会对同步成功/失败返回两步迁移路径。
 
-Channel result mapping observed in AbstractPayOrderController:
+AbstractPayOrderController 中观察到的渠道结果映射：
 
-- CONFIRM_SUCCESS: advance to SUCCESS.
-- CONFIRM_FAIL: advance to FAIL.
-- WAITING, UNKNOWN, API_RET_ERROR: advance to ING.
-- SYS_ERROR: leave the persisted order in its current state (normally INIT).
+- CONFIRM_SUCCESS：迁移到 SUCCESS。
+- CONFIRM_FAIL：迁移到 FAIL。
+- WAITING、UNKNOWN、API_RET_ERROR：迁移到 ING。
+- SYS_ERROR：保持当前持久化状态（通常为 INIT）。
 
-The expiry task closes orders in INIT or ING. A timeout from a provider is not itself proof of failure; keep the order queryable and reconcile before retrying any provider operation.
+过期任务会关闭 INIT 或 ING 订单。渠道超时本身不能证明支付失败；必须保留订单供查询和对账，禁止直接重试渠道提交。
 
-## Refund order
+## 退款订单
 
-| Value | State | Meaning |
+| 数值 | 状态 | 含义 |
 |---:|---|---|
-| 0 | INIT | Refund order created |
-| 1 | ING | Refund request submitted/processing |
-| 2 | SUCCESS | Refund confirmed |
-| 3 | FAIL | Refund confirmed failed |
-| 4 | CLOSED | Refund order expired/closed |
+| 0 | INIT | 已创建退款订单 |
+| 1 | ING | 已提交退款请求/处理中 |
+| 2 | SUCCESS | 已确认退款成功 |
+| 3 | FAIL | 已确认退款失败 |
+| 4 | CLOSED | 退款订单过期或关闭 |
 
-Observed transitions are INIT -> ING, ING -> SUCCESS, ING -> FAIL, and expiry closes INIT/ING. Successful refund processing updates the parent payment order's cumulative refunded amount and refund count transactionally.
+观察到的迁移为 INIT -> ING、ING -> SUCCESS、ING -> FAIL；过期任务会关闭 INIT/ING。退款成功处理会在事务中更新父支付订单的累计退款金额和退款次数。
 
-The Go implementation adds an explicit reservation calculation so concurrent refunds cannot exceed the paid amount. The public state codes remain unchanged.
+Go 实现增加显式退款额度预留计算，防止并发退款超过已支付金额。对外状态码保持不变。
 
-## Invariants
+## 不变量
 
-- Only the payment application writes payment/refund state.
-- Duplicate callbacks and query results must be idempotent.
-- A callback/query may advance state only through an allowed transition.
-- Do not downgrade a terminal state.
-- Unknown provider outcomes remain pending and are resolved by query/reconciliation.
-- Parent payment refunded amount is the sum of confirmed refunds; in-flight reservations are tracked separately.
+- 只有 payment-app 可以写入支付/退款状态。
+- 重复回调和重复查询结果必须幂等。
+- 回调/查询结果只能按允许的状态迁移推进订单。
+- 禁止将终态降级。
+- 渠道结果未知时保持处理中，并通过查询/对账确认最终结果。
+- 父支付订单累计退款金额只统计已确认成功的退款；处理中预留额度单独跟踪。

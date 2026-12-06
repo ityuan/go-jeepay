@@ -1,19 +1,19 @@
-# ADR-0001: Four-application Monorepo
+# ADR-0001：四应用 Monorepo 架构
 
-- Status: Accepted
-- Date: 2026-12-06
+- 状态：已采纳
+- 日期：2026-12-06
 
-## Context
+## 背景
 
-The Go rewrite must retain Jeepay behavior while limiting initial deployment and operational complexity. Payment, channel integration, management and asynchronous delivery have distinct ownership and scaling needs.
+Go 重构必须保留 Jeepay 的业务行为，同时控制初期部署和运维复杂度。支付、渠道接入、后台管理和异步投递具有不同的数据归属、扩缩容需求和故障边界。
 
-## Decision
+## 决策
 
-Use one repository with four deployable applications: admin-app, payment-app, channel-app and async-app. Keep domain modules isolated inside each app. Use gRPC for synchronous cross-app calls and versioned events for asynchronous integration.
+使用一个仓库管理四个可部署应用：admin-app、payment-app、channel-app、async-app。每个应用内部按领域隔离模块。跨应用同步调用使用 gRPC，异步集成使用带版本号的事件。
 
-## Consequences
+## 影响
 
-- A single CI pipeline can test shared contracts and all applications.
-- Each app can be built and scaled independently.
-- Data ownership must be explicit even if applications initially share a MySQL cluster.
-- A later service split requires an ADR and must not be driven only by package boundaries.
+- 单一 CI 流水线可以统一验证共享契约和所有应用。
+- 每个应用可以独立构建和扩缩容。
+- 即使初期共用一个 MySQL 集群，也必须明确数据归属和写入边界。
+- 后续拆分服务必须新增 ADR，不得仅因包目录不同就拆分部署单元。

@@ -1,7 +1,15 @@
-# Configuration
+# 配置说明
 
-The local environment variable template is local.env.example. Copy it to a local .env file and replace all development credentials.
+本地环境变量模板为 `local.env.example`。复制为本地 `.env` 后，必须替换所有开发环境凭证和 JWT 密钥。
 
-The current bootstrap applications only consume HTTP_PORT. Database and broker configuration is defined for the next wiring increment; no business handler currently connects to those dependencies.
+admin-app 使用以下配置连接原 Jeepay 数据库和 Redis：
 
-Production secrets must be injected by a secret manager and must never be committed to this repository.
+- `MYSQL_DSN`：MySQL DSN，必须启用 `parseTime=true`。
+- `REDIS_ADDR`、`REDIS_PASSWORD`：Redis 连接信息。
+- `REDIS_DB_MANAGER=1`、`REDIS_DB_MERCHANT=2`：与原版运营平台/商户平台 Redis 库编号一致。
+- `JWT_SECRET_MANAGER`、`JWT_SECRET_MERCHANT`：两个系统分别使用不同的强随机密钥。
+- `HTTP_PORT_MANAGER=9217`、`HTTP_PORT_MERCHANT=9218`：两个后台入口端口。
+
+payment-app、channel-app 和 async-app 当前仍处于基础设施接线阶段；除 HTTP 端口外，其业务数据库和消息驱动配置尚未全部接入。
+
+生产环境密钥必须通过密钥管理服务注入，禁止提交到 Git 仓库。

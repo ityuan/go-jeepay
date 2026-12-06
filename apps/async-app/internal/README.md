@@ -1,7 +1,7 @@
-# async-app internal modules
+# async-app 内部模块
 
-Owns merchant notification delivery, polling, scheduled work, message consumers, Inbox deduplication and compensation orchestration.
+async-app 负责商户通知投递、主动查单、定时任务、消息消费、Inbox 去重和补偿编排。
 
-Consumers must apply their business side effect and Inbox marker in one transaction, then acknowledge the broker. Notification retries must be bounded, observable and safe against duplicate delivery.
+消费者必须在同一个事务中完成业务副作用和 Inbox 去重标记，事务提交后才能 ACK 消息。通知重试必须有边界、可观测，并能安全处理重复投递。
 
-Suggested packages: notify, scheduler, payment_query, refund_query, order_close, compensation, consumer, inbox and worker.
+建议模块：notify、scheduler、payment_query、refund_query、order_close、compensation、consumer、inbox、worker。

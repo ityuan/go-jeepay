@@ -1,20 +1,20 @@
-# ADR-0002: Transactional Outbox and Inbox
+# ADR-0002：事务 Outbox 与 Inbox
 
-- Status: Accepted
-- Date: 2026-12-06
+- 状态：已采纳
+- 日期：2026-12-06
 
-## Context
+## 背景
 
-A payment state change and a broker publish cannot be made atomic with a normal MySQL transaction. Consumers can also receive duplicate deliveries after publisher or consumer crashes.
+普通 MySQL 事务无法同时原子提交支付状态变更和消息代理发布。发布者或消费者崩溃后，消费者也可能收到重复消息。
 
-## Decision
+## 决策
 
-Persist the Outbox row in the same local transaction as the business aggregate update. Dispatch rows with a database lease and broker confirmation. Consumers insert an Inbox deduplication row and apply business effects in the same transaction, then acknowledge the broker message.
+Outbox 记录必须与业务聚合状态更新写入同一个本地事务。Dispatcher 使用数据库租约领取消息，并在收到 Broker Confirm 后标记已发布。消费者在同一事务中插入 Inbox 去重记录并执行业务副作用，事务提交后再 ACK 消息。
 
-## Consequences
+## 影响
 
-- Delivery is at least once, not exactly once.
-- Duplicate event delivery is expected and must be harmless.
-- Expired processing leases must be reclaimable after worker crashes.
-- Outbox lease recovery and Inbox retention/archival require operational policies.
-- RabbitMQ and Redis Streams drivers must preserve the same application-level delivery contract.
+- 消息投递语义为至少一次，不是恰好一次。
+- 必须预期重复事件，并确保重复处理无害。
+- Worker 崩溃后，过期的处理中租约必须可重新领取。
+- Outbox 租约恢复和 Inbox 保留/归档需要明确的运维策略。
+- RabbitMQ 和 Redis Streams 驱动必须保持相同的应用层投递语义。

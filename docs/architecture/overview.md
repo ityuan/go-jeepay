@@ -1,39 +1,39 @@
-# Go-Jeepay V1.0 architecture baseline
+# Go-Jeepay V1.0 架构基线
 
-## Deployment boundary
+## 部署边界
 
-The system has four independently deployable applications:
+系统包含四个可独立部署的应用：
 
-- admin-app: manager/merchant API, IAM, merchant and channel configuration, reports.
-- payment-app: payment/refund/transfer/division/cashier and authoritative transaction state.
-- channel-app: provider adapters, credential access, callback verification and callback persistence.
-- async-app: merchant notifications, polling, scheduling, consumers and compensation.
+- admin-app：运营/商户后台 API、IAM、商户和支付配置、报表。
+- payment-app：支付、退款、转账、分账、收银台及权威交易状态。
+- channel-app：渠道适配器、凭证访问、回调验签和回调持久化。
+- async-app：商户通知、主动查单、调度、消息消费和补偿。
 
-Modules remain domain-oriented inside each app. Do not split them into more deployments during the bootstrap phase.
+初期各应用内部按领域组织模块，不因包目录拆分而增加部署单元。
 
-## Communication and ownership
+## 通信与数据归属
 
-- External HTTP compatibility is implemented at the edge and must be verified against the pinned Jeepay Java revision.
-- Internal synchronous calls use versioned gRPC contracts.
-- Cross-application asynchronous events use the shared MQ contract.
-- Each application owns its write model. A service must not update another application's tables.
-- A shared MySQL cluster is acceptable initially, but credentials and repository boundaries must enforce ownership.
+- 外部 HTTP 兼容逻辑放在应用边缘，必须以锁定版本的 Jeepay Java 源码为依据。
+- 内部同步调用使用带版本号的 gRPC 契约。
+- 跨应用异步事件使用共享 MQ 契约。
+- 每个应用拥有自己的写模型，其他应用不得直接更新其数据表。
+- 初期允许共用 MySQL 集群，但必须通过数据库凭证和 Repository 边界落实数据归属。
 
-## Data and money
+## 数据与金额
 
-- MySQL is authoritative for payment and refund state.
-- Redis is a cache/coordination aid, never the source of truth for balances or refundable amounts.
-- Store amounts as integer minor units and currency. Currency exponent and rounding are explicit protocol-boundary rules.
-- Use database transactions and row locking or conditional updates for concurrent financial operations.
+- MySQL 是支付和退款状态的权威数据源。
+- Redis 只能用于缓存和协调，不能作为余额或可退款金额的权威来源。
+- 金额使用整数最小货币单位和币种存储；币种小数位和舍入规则必须在协议边界显式定义。
+- 并发金融操作必须使用数据库事务、行锁或条件更新。
 
-## Messaging
+## 消息
 
-RabbitMQ is the default driver. Redis Streams is selectable at startup via MQ_DRIVER. Business code uses pkg/mq only.
+RabbitMQ 是默认驱动；可在启动时通过 MQ_DRIVER 选择 Redis Streams。业务代码只能依赖 pkg/mq 抽象。
 
-Outbox insertion must share the transaction that changes the aggregate. Inbox deduplication and consumer side effects must share one transaction. Delivery is at least once; consumers must be idempotent.
+Outbox 插入必须与聚合状态变更处于同一事务。Inbox 去重和消费者副作用必须处于同一事务。投递语义为至少一次，因此消费者必须实现幂等。
 
-## Current implementation status
+## 当前实现状态
 
-The bootstrap currently supplies process health routes, four app entrypoints, shared money arithmetic, MySQL connection helper, RabbitMQ/Redis Streams broker drivers, Outbox store/dispatcher, Inbox transaction helper and initial migrations.
+基础工程已提供四个应用入口、健康检查、Money 金额原语、MySQL 连接池封装、RabbitMQ/Redis Streams 驱动、Outbox Store/Dispatcher、Inbox 事务辅助组件和初始迁移脚本。
 
-The app HTTP handlers are not Jeepay-compatible business APIs yet. Payment and channel logic, authentication, Protobuf generation, compatibility fixtures, reconciliation and production operations remain to be implemented and tested.
+admin-app 已开始迁移真实认证业务，当前包含验证码、登录、iToken 会话和当前用户菜单树。其他后台 CRUD、完整支付/渠道逻辑、Protobuf 代码生成、Golden Fixture、对账和生产运维能力仍需继续实现和验证。

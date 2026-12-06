@@ -1,47 +1,47 @@
 # Go-Jeepay
 
-Go implementation of the Jeepay aggregation payment platform.
+Jeepay 聚合支付平台的 Go 语言重构实现。
 
-> Architecture baseline: V1.0. This repository is being bootstrapped from an empty repository. The initial implementation focuses on the four-application monorepo, shared infrastructure contracts, local development, and migration foundations. It is **not production-ready for real-money traffic** until the compatibility, payment-state, channel, reconciliation, security, and failure-recovery work described in `docs/` is complete.
+> **架构基线：V1.0。** 本仓库从空仓库开始逐步实现四应用 Monorepo、共享基础设施和兼容迁移能力。当前仍处于开发阶段，只有已完成源码核对和测试的接口才可用于联调；在支付状态、渠道、对账、安全和故障恢复工作全部完成前，**不得承接真实资金交易流量**。
 
-## Architecture
+## 应用架构
 
-Four independently deployable applications:
+系统包含四个可独立部署的应用：
 
-| Application | Responsibility | Default HTTP port |
-| --- | --- | ---: |
-| `admin-app` | Admin/merchant APIs, IAM, merchant and channel configuration | 9217 |
-| `payment-app` | Payment, refund, transfer, division, cashier, transaction state | 9216 |
-| `channel-app` | Provider adapters, credential handling, callback verification | 9219 |
-| `async-app` | Merchant notifications, polling, scheduling, compensation | 9220 |
+| 应用 | 职责 | 默认 HTTP 端口 |
+|---|---|---:|
+| `admin-app` | 运营/商户后台 API、IAM、商户和支付配置 | 9217（运营）、9218（商户） |
+| `payment-app` | 支付、退款、转账、分账、收银台及交易状态 | 9216 |
+| `channel-app` | 支付渠道适配器、凭证管理、回调验签和持久化 | 9219 |
+| `async-app` | 商户通知、主动查单、定时任务和补偿 | 9220 |
 
-Technology baseline:
+技术基线：
 
-- Go and go-zero
-- MySQL 8 and Redis
-- gRPC/Protobuf for service-to-service contracts
-- RabbitMQ as the default broker; Redis Streams as an alternative driver
-- Transactional Outbox + consumer Inbox/idempotency
-- Docker Compose for local development; Kubernetes as a later deployment target
+- Go 和 go-zero
+- MySQL 8、Redis
+- 内部服务调用使用 gRPC/Protobuf
+- RabbitMQ 为默认消息驱动，Redis Streams 为可选驱动
+- 使用事务 Outbox、消费者 Inbox 和幂等处理
+- 本地使用 Docker Compose；后续部署目标为 Kubernetes
 
-The original Jeepay UI and external API contracts are compatibility targets. They must be verified against a pinned upstream commit and golden request/response fixtures before claiming compatibility.
+原版 Jeepay UI 和外部 API 契约是兼容目标。必须锁定上游 Commit，并使用 Golden Request/Response Fixture 验证后，才能声明接口兼容。
 
-## Repository layout
+## 仓库目录
 
 ```text
-apps/       Four deployable applications
-pkg/        Shared infrastructure and domain primitives
-proto/      Versioned gRPC contracts
-migrations/ Database migrations by data owner
-configs/    Local configuration examples
-deploy/     Compose, gateway and container assets
-docs/       Architecture, decisions and implementation plan
-tests/      Compatibility, integration and end-to-end tests
+apps/       四个可部署应用
+pkg/        共享基础设施和领域原语
+proto/      带版本号的 gRPC 契约
+migrations/ 按数据归属应用组织的数据库迁移
+configs/    本地配置示例
+deploy/     Compose、网关和容器构建文件
+docs/       架构、决策和实施计划
+tests/      兼容性、集成和端到端测试
 ```
 
-## Quick start
+## 本地开发
 
-Requirements: Go 1.23+, Docker and Docker Compose.
+环境要求：Go 1.23+、Docker、Docker Compose。
 
 ```bash
 make test
@@ -49,16 +49,16 @@ make build
 docker compose -f deploy/compose/docker-compose.yml up --build
 ```
 
-The first bootstrap increment provides health endpoints and infrastructure contracts. Business endpoints are intentionally not stubbed as successful payment operations.
+注意：Compose 会创建空 MySQL 数据库。admin-app 兼容读取原 Jeepay 的用户、角色、菜单和商户表，首次联调前必须先导入锁定版本的原始 `docs/sql/init.sql` 及所需升级脚本，并准备用户、认证和权限数据。程序不会创建平行用户表，也不会自动插入默认管理员。
 
-## Important safety boundary
+## 重要安全边界
 
-Do not route production payment traffic to this repository until all of the following are complete:
+在以下工作完成前，不得将生产支付流量切换到本仓库：
 
-1. API and database compatibility inventory against the selected Jeepay source revision.
-2. Payment/refund state machine and idempotency integration tests.
-3. Channel callback authentication and reconciliation tests.
-4. Outbox/Inbox transactional and crash-recovery tests.
-5. Security review, operational monitoring, backups and rollback rehearsal.
+1. 对照锁定版本 Jeepay 源码完成 API 和数据库兼容清单。
+2. 完成支付/退款状态机、幂等和数据库并发集成测试。
+3. 完成渠道回调认证和交易对账测试。
+4. 完成 Outbox/Inbox 事务一致性和崩溃恢复测试。
+5. 完成安全评审、运维监控、备份和回滚演练。
 
-See [docs/architecture/overview.md](docs/architecture/overview.md) and [docs/roadmap.md](docs/roadmap.md).
+详见 [架构总览](docs/architecture/overview.md) 和 [实施路线图](docs/roadmap.md)。
