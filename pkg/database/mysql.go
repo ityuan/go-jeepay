@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	mysql "github.com/go-sql-driver/mysql"
 )
 
 type MySQLPoolConfig struct {
@@ -15,11 +15,20 @@ type MySQLPoolConfig struct {
 	MaxIdleConns    int
 	ConnMaxLifetime time.Duration
 	ConnMaxIdleTime time.Duration
+	MultiStatements bool
 }
 
 func OpenMySQL(ctx context.Context, dsn string, cfg MySQLPoolConfig) (*sql.DB, error) {
 	if dsn == "" {
 		return nil, errors.New("MySQL DSN is required")
+	}
+	if cfg.MultiStatements {
+		parsed, err := mysql.ParseDSN(dsn)
+		if err != nil {
+			return nil, fmt.Errorf("parse MySQL DSN: %w", err)
+		}
+		parsed.MultiStatements = true
+		dsn = parsed.FormatDSN()
 	}
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {

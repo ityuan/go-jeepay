@@ -22,8 +22,9 @@ func main() {
 	defer cancel()
 
 	db, err := database.OpenMySQL(ctx, dsn, database.MySQLPoolConfig{
-		MaxOpenConns: 10,
-		MaxIdleConns: 2,
+		MaxOpenConns:    1,
+		MaxIdleConns:    1,
+		MultiStatements: true,
 	})
 	if err != nil {
 		log.Fatal(err)

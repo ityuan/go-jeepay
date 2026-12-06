@@ -33,10 +33,11 @@ func RunAdminMigrations(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 
-	legacy, err := newMigrator(db, "legacy", legacyMigrationTable)
+	legacy, err := newMigrator(ctx, db, "legacy", legacyMigrationTable)
 	if err != nil {
 		return fmt.Errorf("创建 Jeepay 初始化迁移器：%w", err)
 	}
+	defer closeMigrator(legacy)
 
 	switch state {
 	case legacySchemaEmpty:
@@ -51,10 +52,11 @@ func RunAdminMigrations(ctx context.Context, db *sql.DB) error {
 		return errors.New("无法识别数据库状态")
 	}
 
-	admin, err := newMigrator(db, "admin", adminMigrationTable)
+	admin, err := newMigrator(ctx, db, "admin", adminMigrationTable)
 	if err != nil {
 		return fmt.Errorf("创建 admin-app 迁移器：%w", err)
 	}
+	defer closeMigrator(admin)
 	if err := migrateUp(admin); err != nil {
 		return fmt.Errorf("执行 admin-app 数据库迁移：%w", err)
 	}
@@ -82,10 +84,12 @@ func RunLegacyPatchMigrations(ctx context.Context, db *sql.DB, fromVersion strin
 		return errors.New("历史 patch 迁移要求数据库已经存在完整的原 Jeepay 表结构")
 	}
 
-	patches, err := newMigrator(db, "legacy/patches", legacyPatchMigrationTable)
+	patches, err := newMigrator(ctx, db, "legacy/patches", legacyPatchMigrationTable)
 	if err != nil {
 		return fmt.Errorf("创建 Jeepay 历史升级迁移器：%w", err)
 	}
+	defer closeMigrator(patches)
+
 	version, dirty, err := patches.Version()
 	if errors.Is(err, migrate.ErrNilVersion) {
 		if err := patches.Force(int(baseline)); err != nil {
@@ -97,7 +101,7 @@ func RunLegacyPatchMigrations(ctx context.Context, db *sql.DB, fromVersion strin
 		if dirty {
 			return fmt.Errorf("Jeepay 历史升级迁移处于 dirty 状态，当前版本 %d；请先人工核查数据库", version)
 		}
-		if version < baseline {
+		if version < int(baseline) {
 			return fmt.Errorf("历史升级记录版本 %d 早于指定源版本 %s（基线 %d），拒绝覆盖迁移记录", version, fromVersion, baseline)
 		}
 	}
@@ -160,19 +164,30 @@ func inspectLegacySchema(ctx context.Context, db *sql.DB) (legacySchemaState, er
 	return legacySchemaPresent, nil
 }
 
-func newMigrator(db *sql.DB, sourcePath, tableName string) (*migrate.Migrate, error) {
+func newMigrator(ctx context.Context, db *sql.DB, sourcePath, tableName string) (*migrate.Migrate, error) {
 	source, err := iofs.New(projectmigrations.Files, sourcePath)
 	if err != nil {
 		return nil, err
 	}
-	driver, err := mysqlmigrate.WithInstance(db, &mysqlmigrate.Config{
-		MigrationsTable:       tableName,
-		MultiStatementEnabled: true,
-	})
+	conn, err := db.Conn(ctx)
 	if err != nil {
 		return nil, err
 	}
+	driver, err := mysqlmigrate.WithConnection(ctx, conn, &mysqlmigrate.Config{
+		MigrationsTable: tableName,
+	})
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
 	return migrate.NewWithInstance("iofs", source, "mysql", driver)
+}
+
+func closeMigrator(m *migrate.Migrate) {
+	if m == nil {
+		return
+	}
+	_, _ = m.Close()
 }
 
 func adoptLegacyBaseline(m *migrate.Migrate) error {

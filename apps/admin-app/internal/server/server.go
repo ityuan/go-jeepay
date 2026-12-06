@@ -41,6 +41,22 @@ func Run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
+	migrationDB, err := database.OpenMySQL(ctx, cfg.MySQLDSN, database.MySQLPoolConfig{
+		MaxOpenConns:    1,
+		MaxIdleConns:    1,
+		MultiStatements: true,
+	})
+	if err != nil {
+		return err
+	}
+	migrationContext, migrationCancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	migrationErr := database.RunAdminMigrations(migrationContext, migrationDB)
+	migrationCancel()
+	_ = migrationDB.Close()
+	if migrationErr != nil {
+		return fmt.Errorf("执行 admin-app 数据库迁移失败：%w", migrationErr)
+	}
+
 	db, err := database.OpenMySQL(ctx, cfg.MySQLDSN, database.MySQLPoolConfig{
 		MaxOpenConns:    30,
 		MaxIdleConns:    10,
@@ -51,13 +67,6 @@ func Run() error {
 		return err
 	}
 	defer db.Close()
-
-	migrationContext, migrationCancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	if err := database.RunAdminMigrations(migrationContext, db); err != nil {
-		migrationCancel()
-		return fmt.Errorf("执行 admin-app 数据库迁移失败：%w", err)
-	}
-	migrationCancel()
 
 	managerRedis := redis.NewClient(&redis.Options{
 		Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DB: cfg.ManagerRedisDB,
