@@ -22,7 +22,7 @@ const (
 	登录令牌有效期秒数 int64 = 7200
 )
 
-var mobilePattern = regexp.MustCompile(`^1[3-9][0-9]{9}$`)
+var mobilePattern = regexp.MustCompile(`^1[0-9]{10}$`)
 
 // Config 是运营平台或商户平台独立的认证配置。
 type Config struct {
@@ -117,11 +117,8 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (string, error) {
 	if user.State != 1 {
 		return "", &BusinessError{Message: "用户状态不可登录，请联系管理员！"}
 	}
-	if err := bcrypt.CompareHashAndPassword([]byte(authRecord.Credential), []byte(password)); err != nil {
-		return "", &BusinessError{Message: "用户名/密码错误！"}
-	}
 
-	// 商户平台登录必须绑定一个有效商户，不能只凭用户表状态放行。
+	// 原商户平台在 BCrypt 校验前检查用户所属商户是否存在且启用。
 	if s.cfg.SystemType == SystemMerchant {
 		merchantState, err := s.repo.FindMerchantState(ctx, user.BelongInfoID)
 		if errors.Is(err, ErrNotFound) {
@@ -133,6 +130,10 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (string, error) {
 		if merchantState != 1 {
 			return "", &BusinessError{Message: "商户状态停用，请联系管理员！"}
 		}
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(authRecord.Credential), []byte(password)); err != nil {
+		return "", &BusinessError{Message: "用户名/密码错误！"}
 	}
 
 	// 原版 AuthService 要求普通用户至少拥有一个左侧菜单权限。
@@ -187,7 +188,7 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (string, error) {
 	if err := s.cache.Set(ctx, cacheKey, string(sessionJSON), 登录令牌有效期秒数); err != nil {
 		return "", fmt.Errorf("保存登录会话失败：%w", err)
 	}
-	// Java 在认证成功且令牌缓存完成后删除验证码。
+	// Java 在认证服务成功返回后才删除验证码。
 	if err := s.cache.Delete(ctx, captchaKey); err != nil {
 		_ = s.cache.Delete(ctx, cacheKey)
 		return "", fmt.Errorf("删除已使用验证码失败：%w", err)

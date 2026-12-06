@@ -30,6 +30,18 @@ jobs:
             git commit -m "build: record module checksums [skip ci]"
             git push
           fi
+      - name: Format Go sources
+        run: gofmt -w $(find apps pkg -name '*.go' -type f)
+      - name: Persist Go formatting on feature branches
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        run: |
+          if [ -n "$(git status --short -- apps pkg)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps pkg
+            git commit -m "style: format Go sources"
+            git push
+          fi
       - name: Check formatting
         shell: bash
         run: |

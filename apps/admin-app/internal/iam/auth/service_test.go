@@ -46,19 +46,25 @@ func (c *memoryCache) Expire(_ context.Context, key string, _ int64) error {
 }
 
 type fakeRepository struct {
-	authRecord     AuthRecord
-	user           User
-	hasMenu        bool
-	merchantState  int8
-	roles          []string
-	entitlementIDs []string
-	menus          []Menu
-	authErr        error
-	userErr        error
-	menuErr        error
+	authRecord       AuthRecord
+	user             User
+	hasMenu          bool
+	merchantState    int8
+	roles            []string
+	entitlementIDs   []string
+	menus             []Menu
+	authErr           error
+	userErr           error
+	menuErr           error
+	seenIdentityType  int8
+	seenIdentifier    string
+	seenSystemType    string
 }
 
-func (r *fakeRepository) FindAuth(context.Context, string, int8, string) (AuthRecord, error) {
+func (r *fakeRepository) FindAuth(_ context.Context, identifier string, identityType int8, sysType string) (AuthRecord, error) {
+	r.seenIdentityType = identityType
+	r.seenIdentifier = identifier
+	r.seenSystemType = sysType
 	if r.authErr != nil {
 		return AuthRecord{}, r.authErr
 	}
@@ -105,9 +111,9 @@ func encoded(value string) string {
 	return base64.StdEncoding.EncodeToString([]byte(value))
 }
 
-func testLoginInput(code, token string) LoginInput {
+func testLoginInput(account, code, token string) LoginInput {
 	return LoginInput{
-		Account:       encoded("operator"),
+		Account:       encoded(account),
 		Password:      encoded("correct-password"),
 		VerifyCode:    encoded(code),
 		VerifyCodeKey: encoded(token),
@@ -134,7 +140,7 @@ func TestLoginCreatesLegacyHS512TokenAndRedisSession(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	signedToken, err := service.Login(context.Background(), testLoginInput("abcd", "captcha-token"))
+	signedToken, err := service.Login(context.Background(), testLoginInput("operator", "abcd", "captcha-token"))
 	if err != nil {
 		t.Fatalf("Login() error = %v", err)
 	}
@@ -164,13 +170,33 @@ func TestLoginCreatesLegacyHS512TokenAndRedisSession(t *testing.T) {
 	}
 }
 
+func TestLoginUsesLegacyMobileIdentityType(t *testing.T) {
+	hash, _ := bcrypt.GenerateFromPassword([]byte("correct-password"), bcrypt.MinCost)
+	cache := newMemoryCache()
+	repo := &fakeRepository{
+		authRecord: AuthRecord{UserID: 100010, Credential: string(hash)},
+		user:       User{SysUserID: 100010, State: 1, IsAdmin: 1, SysType: SystemManager},
+	}
+	service := newTestService(t, SystemManager, repo, cache)
+	_ = cache.Set(context.Background(), captchaKeyPrefix+"captcha-token", "ABCD", 验证码有效期秒数)
+
+	_, err := service.Login(context.Background(), testLoginInput("12345678901", "ABCD", "captcha-token"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repo.seenIdentityType != IdentityMobile || repo.seenIdentifier != "12345678901" || repo.seenSystemType != SystemManager {
+		t.Fatalf("手机号登录查询参数不符合 Java RegKit：type=%d identifier=%s system=%s",
+			repo.seenIdentityType, repo.seenIdentifier, repo.seenSystemType)
+	}
+}
+
 func TestLoginRejectsWrongCaptcha(t *testing.T) {
 	cache := newMemoryCache()
 	repo := &fakeRepository{}
 	service := newTestService(t, SystemManager, repo, cache)
 	_ = cache.Set(context.Background(), captchaKeyPrefix+"captcha-token", "ABCD", 验证码有效期秒数)
 
-	_, err := service.Login(context.Background(), testLoginInput("WRONG", "captcha-token"))
+	_, err := service.Login(context.Background(), testLoginInput("operator", "WRONG", "captcha-token"))
 	var businessError *BusinessError
 	if !errors.As(err, &businessError) || businessError.Message != "验证码有误！" {
 		t.Fatalf("错误 = %v，期望验证码业务错误", err)
@@ -182,13 +208,13 @@ func TestLoginRejectsNormalUserWithoutLeftMenu(t *testing.T) {
 	cache := newMemoryCache()
 	repo := &fakeRepository{
 		authRecord: AuthRecord{UserID: 100002, Credential: string(hash)},
-		user: User{SysUserID: 100002, State: 1, SysType: SystemManager},
-		hasMenu: false,
+		user:       User{SysUserID: 100002, State: 1, SysType: SystemManager},
+		hasMenu:    false,
 	}
 	service := newTestService(t, SystemManager, repo, cache)
 	_ = cache.Set(context.Background(), captchaKeyPrefix+"captcha-token", "ABCD", 验证码有效期秒数)
 
-	_, err := service.Login(context.Background(), testLoginInput("ABCD", "captcha-token"))
+	_, err := service.Login(context.Background(), testLoginInput("operator", "ABCD", "captcha-token"))
 	var businessError *BusinessError
 	if !errors.As(err, &businessError) || !strings.Contains(businessError.Message, "未分配任何菜单权限") {
 		t.Fatalf("错误 = %v，期望菜单权限校验失败", err)
@@ -206,7 +232,7 @@ func TestMerchantLoginRejectsDisabledMerchant(t *testing.T) {
 	service := newTestService(t, SystemMerchant, repo, cache)
 	_ = cache.Set(context.Background(), captchaKeyPrefix+"captcha-token", "ABCD", 验证码有效期秒数)
 
-	_, err := service.Login(context.Background(), testLoginInput("ABCD", "captcha-token"))
+	_, err := service.Login(context.Background(), testLoginInput("operator", "ABCD", "captcha-token"))
 	var businessError *BusinessError
 	if !errors.As(err, &businessError) || businessError.Message != "商户状态停用，请联系管理员！" {
 		t.Fatalf("错误 = %v，期望商户停用错误", err)
@@ -218,8 +244,8 @@ func TestAuthenticateTokenChecksSystemTypeAndBuildsMenuTree(t *testing.T) {
 	cache := newMemoryCache()
 	repo := &fakeRepository{
 		authRecord: AuthRecord{UserID: 100004, Credential: string(hash)},
-		user: User{SysUserID: 100004, State: 1, IsAdmin: 1, SysType: SystemManager},
-		roles: []string{"ROLE_SUPER"}, entitlementIDs: []string{"ENT_ROOT", "ENT_CHILD"},
+		user:       User{SysUserID: 100004, State: 1, IsAdmin: 1, SysType: SystemManager},
+		roles:      []string{"ROLE_SUPER"}, entitlementIDs: []string{"ENT_ROOT", "ENT_CHILD"},
 		menus: []Menu{
 			{EntID: "ENT_CHILD", PID: "ENT_ROOT", EntSort: 2},
 			{EntID: "ENT_ROOT", PID: "0", EntSort: 1},
@@ -227,7 +253,7 @@ func TestAuthenticateTokenChecksSystemTypeAndBuildsMenuTree(t *testing.T) {
 	}
 	service := newTestService(t, SystemManager, repo, cache)
 	_ = cache.Set(context.Background(), captchaKeyPrefix+"captcha-token", "ABCD", 验证码有效期秒数)
-	token, err := service.Login(context.Background(), testLoginInput("ABCD", "captcha-token"))
+	token, err := service.Login(context.Background(), testLoginInput("operator", "ABCD", "captcha-token"))
 	if err != nil {
 		t.Fatal(err)
 	}
