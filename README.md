@@ -49,7 +49,7 @@ make build
 docker compose -f deploy/compose/docker-compose.yml up --build
 ```
 
-注意：Compose 会创建空 MySQL 数据库。admin-app 兼容读取原 Jeepay 的用户、角色、菜单和商户表，首次联调前必须先导入锁定版本的原始 `docs/sql/init.sql` 及所需升级脚本，并准备用户、认证和权限数据。程序不会创建平行用户表，也不会自动插入默认管理员。
+Compose 会创建空 MySQL 数据库。admin-app 启动时使用内嵌的 golang-migrate 自动执行原版 Jeepay `docs/sql/init.sql` 和 admin-app 增量迁移，不需要手工导入 SQL。原版初始化脚本会创建开发超管账号 `jeepay / jeepay123`，首次登录后必须立即修改密码。已有 Jeepay 数据库会被识别并登记初始化基线，不会重放含 DROP TABLE 的初始化 SQL；历史 `patch.sql` 必须根据实际源版本显式执行，详见 [数据库迁移说明](docs/database/migrations.md)。
 
 ## 重要安全边界
 

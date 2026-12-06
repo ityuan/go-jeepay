@@ -52,6 +52,13 @@ func Run() error {
 	}
 	defer db.Close()
 
+	migrationContext, migrationCancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	if err := database.RunAdminMigrations(migrationContext, db); err != nil {
+		migrationCancel()
+		return fmt.Errorf("执行 admin-app 数据库迁移失败：%w", err)
+	}
+	migrationCancel()
+
 	managerRedis := redis.NewClient(&redis.Options{
 		Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DB: cfg.ManagerRedisDB,
 	})

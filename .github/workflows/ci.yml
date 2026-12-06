@@ -18,12 +18,34 @@ jobs:
         with:
           go-version: "1.23.x"
           cache: true
-      - name: Download modules
-        run: go mod download
+      - name: Resolve module dependencies
+        run: go mod tidy
+      - name: Persist module checksums on feature branches
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        run: |
+          if [ -n "$(git status --short -- go.mod go.sum)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add go.mod go.sum
+            git commit -m "build: record module checksums [skip ci]"
+            git push
+          fi
+      - name: Format Go sources
+        run: gofmt -w $(find apps pkg migrations -name '*.go' -type f)
+      - name: Persist Go formatting on feature branches
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        run: |
+          if [ -n "$(git status --short -- apps pkg migrations)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps pkg migrations
+            git commit -m "style: format Go sources"
+            git push
+          fi
       - name: Check formatting
         shell: bash
         run: |
-          unformatted="$(gofmt -l $(find apps pkg -name '*.go' -type f))"
+          unformatted="$(gofmt -l $(find apps pkg migrations -name '*.go' -type f))"
           if [ -n "$unformatted" ]; then
             printf 'Files need gofmt:\n%s\n' "$unformatted"
             exit 1

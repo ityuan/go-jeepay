@@ -3,6 +3,7 @@ module github.com/ityuan/go-jeepay
 go 1.23.0
 
 require (
+	github.com/golang-migrate/migrate/v4 v4.18.3
 	github.com/go-sql-driver/mysql v1.9.3
 	github.com/golang-jwt/jwt/v4 v4.5.2
 	github.com/rabbitmq/amqp091-go v1.10.0

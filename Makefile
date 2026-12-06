@@ -1,4 +1,4 @@
-.PHONY: test build fmt vet tidy compose-up compose-down
+.PHONY: test build fmt vet tidy migrate migrate-legacy-patch compose-up compose-down
 
 test:
 	go test ./...
@@ -18,6 +18,13 @@ vet:
 
 tidy:
 	go mod tidy
+
+migrate:
+	go run ./apps/admin-app/cmd/migrate
+
+migrate-legacy-patch:
+	@test -n "$(LEGACY_PATCH_FROM_VERSION)" || (echo "必须设置 LEGACY_PATCH_FROM_VERSION" && exit 1)
+	go run ./apps/admin-app/cmd/migrate -legacy-patch-from "$(LEGACY_PATCH_FROM_VERSION)"
 
 compose-up:
 	docker compose -f deploy/compose/docker-compose.yml up --build
