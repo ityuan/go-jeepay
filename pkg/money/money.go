@@ -4,22 +4,25 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 )
 
 var (
 	ErrCurrencyMismatch = errors.New("currency mismatch")
 	ErrOverflow         = errors.New("money arithmetic overflow")
-	ErrInvalidCurrency  = errors.New("currency must be a three-letter uppercase ISO code")
+	ErrInvalidCurrency  = errors.New("currency must be a three-letter ISO code")
 )
 
-// Money stores an amount in the currency's smallest unit (for CNY, fen).
-// Currency exponent conversion belongs at the protocol boundary and must be explicit.
+// Money stores an amount in the currency's smallest unit.
+// Jeepay's legacy API commonly uses lowercase currency codes (for example cny);
+// New normalizes them to uppercase for internal comparisons.
 type Money struct {
 	Minor    int64
 	Currency string
 }
 
 func New(minor int64, currency string) (Money, error) {
+	currency = strings.ToUpper(currency)
 	if !validCurrency(currency) {
 		return Money{}, ErrInvalidCurrency
 	}

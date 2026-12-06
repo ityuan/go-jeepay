@@ -7,9 +7,12 @@ import (
 )
 
 func TestAddAndSub(t *testing.T) {
-	a, err := New(1250, "CNY")
+	a, err := New(1250, "cny")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if a.Currency != "CNY" {
+		t.Fatalf("New() currency = %q, want CNY", a.Currency)
 	}
 	b, _ := New(250, "CNY")
 	sum, err := a.Add(b)
