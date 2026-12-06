@@ -78,10 +78,11 @@ func (s *Store) Claim(ctx context.Context, worker string, limit int, lease time.
 
 	query := "SELECT id, event_id, topic, event_type, aggregate_type, aggregate_id, " +
 		"aggregate_version, payload, attempts, created_at FROM t_event_outbox " +
-		"WHERE status IN (?, ?) AND next_retry_at <= CURRENT_TIMESTAMP(3) " +
+		"WHERE ((status IN (?, ?) AND next_retry_at <= CURRENT_TIMESTAMP(3)) " +
+		"OR (status = ? AND (lease_until IS NULL OR lease_until < CURRENT_TIMESTAMP(3)))) " +
 		"AND (lease_until IS NULL OR lease_until < CURRENT_TIMESTAMP(3)) " +
 		"ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED"
-	rows, err := tx.QueryContext(ctx, query, StatusPending, StatusRetry, limit)
+	rows, err := tx.QueryContext(ctx, query, StatusPending, StatusRetry, StatusProcessing, limit)
 	if err != nil {
 		return nil, fmt.Errorf("select outbox events: %w", err)
 	}

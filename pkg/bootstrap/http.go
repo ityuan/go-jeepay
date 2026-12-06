@@ -26,7 +26,6 @@ func RunHTTP(service string, port int) error {
 	}
 
 	server, err := rest.NewServer(rest.RestConf{
-		Name: service,
 		Host: "0.0.0.0",
 		Port: port,
 	})
