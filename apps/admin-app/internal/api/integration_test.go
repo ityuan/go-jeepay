@@ -17,6 +17,7 @@ import (
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/management"
 	"github.com/ityuan/go-jeepay/apps/admin-app/internal/iam/repository"
 	"github.com/ityuan/go-jeepay/pkg/database"
+	mysql "github.com/go-sql-driver/mysql"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -26,6 +27,16 @@ func TestLegacyMySQLAndVueIAMAPIs(t *testing.T) {
 	redisAddr := os.Getenv("REDIS_TEST_ADDR")
 	if dsn == "" || redisAddr == "" {
 		t.Skip("未配置 MYSQL_TEST_DSN 或 REDIS_TEST_ADDR，跳过 MySQL/Redis 联调")
+	}
+	mysqlConfig, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		t.Fatalf("MYSQL_TEST_DSN 格式错误：%v", err)
+	}
+	if !strings.HasSuffix(strings.ToLower(mysqlConfig.DBName), "_test") {
+		t.Fatalf("集成测试只允许连接名称以 _test 结尾的数据库，当前为 %q", mysqlConfig.DBName)
+	}
+	if !strings.HasPrefix(redisAddr, "127.0.0.1:") && !strings.HasPrefix(redisAddr, "localhost:") {
+		t.Fatalf("集成测试只允许连接本机 Redis，当前地址为 %q", redisAddr)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -50,6 +61,7 @@ func TestLegacyMySQLAndVueIAMAPIs(t *testing.T) {
 
 	redisClient := redis.NewClient(&redis.Options{Addr: redisAddr, DB: 15})
 	defer redisClient.Close()
+	defer redisClient.FlushDB(ctx)
 	if err := redisClient.FlushDB(ctx).Err(); err != nil {
 		t.Fatal(err)
 	}
