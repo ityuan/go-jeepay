@@ -136,6 +136,15 @@ func newHTTPServer(name string, port int, service *auth.Service, db *sql.DB, cac
 				http.Error(w, "Redis not ready", http.StatusServiceUnavailable)
 				return
 			}
+			// 本应用直接兼容原 Jeepay 数据表；只检查表结构，不要求表内已有用户数据。
+			for _, table := range []string{"t_sys_user", "t_sys_user_auth", "t_sys_user_role_rela", "t_sys_role_ent_rela", "t_sys_entitlement", "t_mch_info"} {
+				rows, err := db.QueryContext(ctx, "SELECT 1 FROM "+table+" LIMIT 0")
+				if err != nil {
+					http.Error(w, "Legacy Jeepay schema not ready", http.StatusServiceUnavailable)
+					return
+				}
+				_ = rows.Close()
+			}
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			_, _ = w.Write([]byte(`{"service":"` + name + `","status":"ready"}`))
 		}},
